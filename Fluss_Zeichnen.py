@@ -34,18 +34,21 @@ from qgis.gui import QgsVertexMarker
 from qgis.utils import iface
 from qgis.core import (
     QgsTask, QgsPoint, QgsGeometryParameters, QgsMultiPolygon,
-    QgsGeometry, QgsPointXY, QgsLineString, QgsPolygon, NULL
+    QgsGeometry, QgsPointXY, QgsLineString, QgsPolygon, NULL,
 )
 from .Raster import Raster, Mupe
 from .Layer import DammL, FlussL
+from .Flutwellen_dialog import FlutwellenDialog
+from .importjson import ImportJson
 
 import math as math
 
 
 class CreateFluss(QgsTask):
-    def __init__(self, p1: QgsPoint, p2: QgsPoint, raster: Raster, dlg,):
+    def __init__(self, p1: QgsPoint, p2: QgsPoint, raster: Raster, dlg: FlutwellenDialog):
         description = 'Flutwellenberechnung'
         super().__init__(description, QgsTask.Flag.CanCancel)
+        self.flussdata = ImportJson("/home/retep")
         self.exception = None
         self.p1 = p1
         self.p2 = p2
@@ -54,15 +57,22 @@ class CreateFluss(QgsTask):
         self.dlg = dlg
         self.proName = dlg.lineEditProjetName.text()
         self.isSee = dlg.mitSee.isChecked()
-        self.fllae = dlg.spinBox.value()
+        self.fllae = dlg.spinBoxMaxFlusslaenge.value()
 
     def finished(self, result):
         if result:
             damml = DammL('')
             damml.updateDlg(self.dlg)
             self.dlg.pushButton_2.setEnabled(False)
-            self.dlg.tabWidget.setCurrentIndex(1)
             flussL = FlussL('')
+            self.dlg.spBb.setEnabled(True)
+            self.dlg.spBbu.setEnabled(True)
+            self.dlg.spBh.setEnabled(True)
+            self.dlg.spBl.setEnabled(True)
+            self.dlg.sBv.setEnabled(True)
+            self.dlg.spBR.setEnabled(True)
+            self.dlg.sBQb.setEnabled(True)
+            self.dlg.groupBox.setEnabled(True)
             p1 = flussL.getPoint(0)
             h_ = self.dlg.spBh.value()
             l_ = self.dlg.spBl.value()
@@ -75,11 +85,9 @@ class CreateFluss(QgsTask):
             print("Finished Function False ")
 
     def run(self):
-        self.raster.setVisibility(True)
         if self.p1.z() == 0:
             return False
         minPoint, dirPD, h, pl, pr = self.addDammLayer(self.p1, self.p2)
-        self.raster.setVisibility(False)
         p10 = self.addFluss(minPoint)
         if self.isSee:
             self.m_see(dirPD, h, pl, pr, p10, minPoint)
@@ -169,6 +177,7 @@ class CreateFluss(QgsTask):
             m.setFillColor(QColor(0, 200, 200))
 
     def addFluss(self, minPoint: QgsPoint) -> QgsPoint:
+        self.fluss = False
         ls = QgsLineString()
         ls.addVertex(minPoint)
         notEnd = True
@@ -190,7 +199,7 @@ class CreateFluss(QgsTask):
                 x1 = ls.endPoint().x() + i * math.cos(theta)
                 y1 = ls.endPoint().y() + i * math.sin(theta)
                 pp = QgsPoint(x1, y1, 0)
-                pz = self.raster.getValue2(pp)
+                pz = self.raster.getValue(pp)
                 if pz == 0:
                     break
                 if ls.endPoint().z() + 0.1 > pz:
@@ -233,10 +242,46 @@ class CreateFluss(QgsTask):
                 i += 10
                 if i > 500:
                     break
-            if ls.startPoint().distance(ls.endPoint()) > self.fllae * 1000:
+            if ls.length() > (self.fllae * 1000):
                 break
             if ls.vertexCount() > (2 * ls.startPoint().distance(ls.endPoint())) and ls.vertexCount() > 20:
                 break
+            self.fluss, geom = self.flussdata.flussInDerNaehe(
+                ls.endPoint().x(), ls.endPoint().y(), 10)
+            if self.fluss:
+                break
+
+        if self.fluss:
+            dalt = 1000
+            self.addfluss = False
+            for vertex in geom.vertices():
+                dneu = vertex.distance(ls.endPoint())
+                if (vertex.distance(ls.endPoint()) < 20 and dneu < dalt and not self.addfluss
+                        or (dneu > dalt and not (dalt == 1000))):
+                    p = self.mupe.getPoint(vertex.x(), vertex.y()).clone()
+                    ls.addVertex(p)
+                    self.addfluss = True
+                elif self.addfluss:
+                    p = self.mupe.getPoint(vertex.x(), vertex.y()).clone()
+                    ls.addVertex(p)
+                    if ls.length() >= (self.fllae * 1000):
+                        break
+                dalt = dneu
+            while True:
+                geom = self.flussdata.next(
+                    ls.endPoint().x(), ls.endPoint().y())
+                if not geom:
+                    geom = self.flussdata.next(
+                        ls.endPoint().x(), ls.endPoint().y())
+                    if not geom:
+                        break
+                for vertex in geom.vertices():
+                    p = self.mupe.getPoint(vertex.x(), vertex.y()).clone()
+                    ls.addVertex(p)
+                    if ls.length() >= (self.fllae * 1000):
+                        break
+                if ls.length() >= (self.fllae * 1000):
+                    break
 
         g = QgsGeometry(ls)
 
@@ -253,9 +298,12 @@ class CreateFluss(QgsTask):
                 if l__ > 10:
                     x = lsx.endPoint().x() + (p.x() - lsx.endPoint().x()) / l__ * 10
                     y = lsx.endPoint().y() + (p.y() - lsx.endPoint().y()) / l__ * 10
-                    z = self.raster.getValue2(QgsPoint(x, y, 0))
+                    z = self.raster.getValue(QgsPoint(x, y, 0))
                     px = QgsPoint(x, y, z, 0)
-                    lsx.addVertex(px)
+                    if lsx.length() <= (self.fllae * 1000):
+                        lsx.addVertex(px)
+                    else:
+                        break
                 else:
                     break
         fluss = FlussL(self.proName)

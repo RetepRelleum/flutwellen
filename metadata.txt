@@ -8,7 +8,7 @@ name=Flutwellen
 qgisMinimumVersion=4.0
 qgisMaximumVersion=4.99
 description=https://github.com/RetepRelleum/flutwelle
-version=0.11
+version=0.13
 author=Retep Relleum
 email=retep.relleum@bluewin.ch
 
@@ -30,7 +30,7 @@ tags=python
 
 homepage=https://github.com/RetepRelleum/flutwellen
 category=Plugins
-icon=icon.png
+icon=icon.svg
 # experimental flag
 experimental=False
 

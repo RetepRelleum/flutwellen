@@ -31,6 +31,5 @@ def classFactory(iface):
     :type iface: QgsInterface
     """
     #
-    from .lib.Flutwelle import Flutwelle
+    from .Flutwelle import Flutwelle
     return Flutwelle(iface)
-

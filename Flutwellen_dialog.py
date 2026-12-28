@@ -22,25 +22,181 @@
  ***************************************************************************/
 """
 
-import os
+from PyQt6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QTabWidget, QWidget, QLineEdit
+from PyQt6.QtWidgets import QLabel, QCheckBox, QDoubleSpinBox, QPushButton, QGroupBox, QRadioButton
+from PyQt6.QtWidgets import QProgressBar, QSpinBox, QSlider
+from qgis.gui import QgsFileWidget
+from PyQt6.QtCore import Qt
+import os.path
+from qgis.PyQt.QtGui import QIcon
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
+from matplotlib.figure import Figure
 
-from qgis.PyQt import uic
-from qgis.PyQt import QtWidgets
 
-# This loads your .ui file so that PyQt can populate your plugin with the elements from Qt Designer
-FORM_CLASS, _ = uic.loadUiType(
-    os.path.join(
-        os.path.dirname(__file__),
-        'Flutwellen_dialog_base.ui'))
+class Mpl3DCanvas(FigureCanvas):
+    """Ein Canvas, der automatisch ein 3D-Matplotlib-Diagramm initialisiert."""
+
+    def __init__(self, parent=None, width=5, height=4, dpi=100):
+        # Eine Matplotlib-Figur erstellen
+        fig = Figure(figsize=(width, height), dpi=dpi)
+        # Wichtig: Den 3D-Projektionsmodus aktivieren
+        self.axes = fig.add_subplot(111, projection='3d')
+        super().__init__(fig)
 
 
-class FlutwellenDialog(QtWidgets.QDialog, FORM_CLASS):
-    def __init__(self, parent=None):
-        """Constructor."""
-        super(FlutwellenDialog, self).__init__(parent)
-        # Set up the user interface from Designer through FORM_CLASS.
-        # After self.setupUi() you can access any designer object by doing
-        # self.<objectname>, and you can use autoconnect slots - see
-        # http://qt-project.org/doc/qt-4.8/designer-using-a-ui-file.html
-        # #widgets-and-dialogs-with-auto-connect
-        self.setupUi(self)
+class FlutwellenDialog(QDialog):
+    def __init__(self):
+        super().__init__()
+        icon_path = os.path.join(os.path.dirname(__file__), 'icon.svg')
+        self.setWindowIcon(QIcon(icon_path))
+        self.setWindowTitle("Flutwelle")
+        self.tabWidget = QTabWidget()
+        self.tabWidget.addTab(self.damm(), self.tr("Damm"))
+        # self.tabWidget.addTab(self.berechnen(), self.tr("Berechnen"))
+        self.tabWidget.addTab(self.querschnitt(), self.tr("Querschnitt"))
+        self.boxLayout = QVBoxLayout()
+        self.boxLayout.addWidget(self.tabWidget)
+        self.setLayout(self.boxLayout)
+
+    def damm(self):
+        self.tab = QWidget()
+        tab_layout = QVBoxLayout()
+
+        tab_layout.addWidget(QLabel(self.tr("Projekt Name")))
+        self.lineEditProjetName = QLineEdit('Projekt 1')
+        tab_layout.addWidget(self.lineEditProjetName)
+        layoutH = QHBoxLayout()
+        geo_tif_label = (
+            '<html><head/><body><p>'
+            '<a href="https://www.swisstopo.admin.ch/de/hoehenmodell-swissalti3d">'
+            '<span style=" text-decoration: underline; color:  # 0000ff;">'
+            'GeoTIF Direktory</span></a></p></body></html>')
+        layoutH.addWidget(QLabel(self.tr(geo_tif_label)))
+        self.checkBoxPerimeter = QCheckBox(self.tr("Perimeter Anzeigen"))
+        layoutH.addWidget(self.checkBoxPerimeter)
+        tab_layout.addLayout(layoutH)
+        self.mQgsFileWidget = QgsFileWidget()
+        tab_layout.addWidget(self.mQgsFileWidget)
+        layoutH1 = QHBoxLayout()
+        layoutH1.addWidget(QLabel(self.tr("max Flusslänge")))
+        self.spinBoxMaxFlusslaenge = QDoubleSpinBox(
+            value=2.0, minimum=1, maximum=99)
+        layoutH1.addWidget(self.spinBoxMaxFlusslaenge)
+        layoutH1.addWidget(QLabel(self.tr("km")))
+        self.mitSee = QCheckBox('mitSee')
+        tab_layout.addWidget(self.mitSee)
+        tab_layout.addLayout(layoutH1)
+        self.pushButton = QPushButton(self.tr("Damm Zeichnen"))
+        tab_layout.addWidget(self.pushButton)
+        # self.tab.setLayout(tab_layout)
+        # return self.tab
+
+        # def berechnen(self):
+        # self.tab_2 = QWidget()
+        # tab_layout = QVBoxLayout()
+        layoutHx = QHBoxLayout()
+        layoutHx.addWidget(QLabel(self.tr('Breite [m]')))
+        layoutHx.addWidget(QLabel(self.tr('Breite u [m]')))
+        layoutHx.addWidget(QLabel(self.tr('Höhe [m]')))
+        tab_layout.addLayout(layoutHx)
+        layoutHx1 = QHBoxLayout()
+        self.spBb = QDoubleSpinBox(minimum=0, maximum=1000000)
+        self.spBb.setEnabled(False)
+        layoutHx1.addWidget(self.spBb)
+        self.spBbu = QDoubleSpinBox(minimum=0, maximum=1000000)
+        self.spBbu.setEnabled(False)
+        layoutHx1.addWidget(self.spBbu)
+        self.spBh = QDoubleSpinBox(minimum=0, maximum=1000000)
+        self.spBh.setEnabled(False)
+        layoutHx1.addWidget(self.spBh)
+        tab_layout.addLayout(layoutHx1)
+        layoutH2 = QHBoxLayout()
+        layoutH2.addWidget(QLabel(self.tr('Länge [m]')))
+        layoutH2.addWidget(QLabel(self.tr('Volumen [m3]')))
+        layoutH2.addWidget(QLabel(self.tr('Rauheit')))
+        tab_layout.addLayout(layoutH2)
+        layoutH3 = QHBoxLayout()
+        self.spBl = QDoubleSpinBox(minimum=0, maximum=1000000)
+        self.spBl.setEnabled(False)
+        layoutH3.addWidget(self.spBl)
+        self.sBv = QDoubleSpinBox(minimum=0, maximum=1000000)
+        self.sBv.setEnabled(False)
+        layoutH3.addWidget(self.sBv)
+        self.spBR = QDoubleSpinBox(value=25, minimum=0, maximum=40)
+        self.spBR.setEnabled(False)
+        layoutH3.addWidget(self.spBR)
+        tab_layout.addLayout(layoutH3)
+        layoutH4 = QHBoxLayout()
+        layoutH4.addWidget(QLabel(self.tr('Abfluss [m³/s]')))
+        self.sBQb = QDoubleSpinBox(minimum=0, maximum=1000000)
+        self.sBQb.setEnabled(False)
+        layoutH4.addWidget(self.sBQb)
+        tab_layout.addLayout(layoutH4)
+        self.groupBox = QGroupBox(self.tr("Breschentyp"))
+        self.groupBox.setEnabled(False)
+        layoutH5 = QHBoxLayout()
+        self.rBs = QRadioButton(self.tr("St"), checked=True)
+        layoutH5.addWidget(self.rBs)
+        self.rBt = QRadioButton(self.tr("Tr"))
+        layoutH5.addWidget(self.rBt)
+        self.rBr = QRadioButton(self.tr("Re"))
+        layoutH5.addWidget(self.rBr)
+        self.rBd = QRadioButton(self.tr("Dr"))
+        layoutH5.addWidget(self.rBd)
+        self.rBp = QRadioButton(self.tr("Pa"))
+        layoutH5.addWidget(self.rBp)
+        self.groupBox.setLayout(layoutH5)
+        tab_layout.addWidget(self.groupBox)
+        layoutH6 = QHBoxLayout()
+        self.progressBar = QProgressBar()
+        layoutH6.addWidget(self.progressBar)
+        self.pushButton_2 = QPushButton(self.tr("Querschnitt"))
+        layoutH6.addWidget(self.pushButton_2)
+        tab_layout.addLayout(layoutH6)
+        # self.tab_2.setLayout(tab_layout)
+        # return self.tab_2
+        self.tab.setLayout(tab_layout)
+        return self.tab
+
+    def hh(self):
+        self.v.setText(str(int(self.lx.value()*10))+self.tr(" m"))
+
+    def querschnitt(self):
+        self.tab_3 = QWidget()
+        tab_layout = QVBoxLayout()
+        self.mpl3DCanvas = Mpl3DCanvas()
+        tab_layout.addWidget(self.mpl3DCanvas, 1)
+
+        layoutH = QHBoxLayout()
+        layoutH.addWidget(QLabel(self.tr("Abstand zu Bresche")))
+
+        self.lx = QSlider(Qt.Orientation.Horizontal, minimum=4, maximum=100)
+        self.lx.setValue(5)
+        self.lx.setSingleStep(1)
+        self.lx.setTickPosition(QSlider.TickPosition.TicksBelow)
+        self.lx.setTickInterval(10)
+        self.lx.valueChanged.connect(self.hh)
+
+        layoutH.addWidget(self.lx)
+        self.v = QLabel(self.tr("m"))
+        self.v.setText(str(int(self.lx.value()*10))+self.tr(" m"))
+        layoutH.addWidget(self.v)
+        tab_layout.addLayout(layoutH)
+
+        layoutH1 = QHBoxLayout()
+        layoutH1.addWidget(QLabel(self.tr("Rand links und rechts")))
+        self.la = QSpinBox(value=5, minimum=0, maximum=50)
+        layoutH1.addWidget(self.la)
+        layoutH1.addWidget(QLabel(self.tr("m")))
+        tab_layout.addLayout(layoutH1)
+
+        layoutH2 = QHBoxLayout()
+        layoutH2.addWidget(QLabel(self.tr("Quote Brücke m ü. M.")))
+        self.q_bruecke = QSpinBox(value=0, minimum=0, maximum=10000)
+        layoutH2.addWidget(self.q_bruecke)
+        layoutH2.addWidget(QLabel(self.tr("m ü. M.")))
+        tab_layout.addLayout(layoutH2)
+        self.pushButton_3 = QPushButton(self.tr("3D Modell"))
+        tab_layout.addWidget(self.pushButton_3)
+        self.tab_3.setLayout(tab_layout)
+        return self.tab_3

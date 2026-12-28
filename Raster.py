@@ -32,10 +32,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 from qgis.PyQt.QtGui import QColor
 import math
-from qgis.core import QgsProject, QgsRasterLayer, QgsPoint, QgsPointXY, QgsColorRampShader, QgsMapLayer, QgsRasterShader
+from qgis.core import QgsProject, QgsRasterLayer, QgsPoint, QgsPointXY, QgsColorRampShader, QgsRasterShader
 from qgis.core import QgsSingleBandPseudoColorRenderer
 import glob
-import numpy as np
+from .RasterDownload import RasterDownloader
 
 
 class Raster:
@@ -47,26 +47,10 @@ class Raster:
         self.tiffPath = path
         self.r_layer = QgsRasterLayer()
         self.rg.setItemVisibilityChecked(True)
+        self.rasterDownloader = RasterDownloader(path)
 
     def setVisibility(self, vis: bool):
         self.rg.setItemVisibilityChecked(vis)
-
-    def getValue2(self, p: QgsPoint):
-        r_layer = self.getR_Layer(p)
-        if r_layer == 0:
-            return 0
-        resa = []
-        dataProvider = r_layer.dataProvider()
-        for x in range(3):
-            for y in range(3):
-                val, res = dataProvider.sample(
-                    QgsPointXY(p.x() - 0.5 + x * 0.5, p.y() - 0.5 + y * 0.5), 1)
-                if res:
-                    resa.append(val)
-        if len(resa) > 0:
-            return np.mean(resa)
-        else:
-            return 0
 
     def getValue(self, p: QgsPoint):
         r_layer = self.getR_Layer(p)
@@ -86,11 +70,10 @@ class Raster:
         r_layer = QgsProject.instance().mapLayersByName(lname)
         if not r_layer:
             tiff = f'{self.tiffPath}/*{lname}*.tif'
+            self.rasterDownloader.getData(p.x(), p.y())
             pfad = glob.glob(tiff, recursive=True)
             if len(pfad) > 0:
                 self.r_layer = QgsRasterLayer(pfad[0], lname)
-                QgsProject.instance().addMapLayer(self.r_layer, False)
-                self.rg.addLayer(self.r_layer)
                 return self.r_layer
             else:
                 return 0
@@ -101,30 +84,28 @@ class Raster:
     def mark_line(self, point: QgsPoint, val: float = 0):
         fcn = QgsColorRampShader()
         fcn.setColorRampType(QgsColorRampShader.Type.Interpolated)
-        fcn.setClassificationMode(QgsColorRampShader.ClassificationMode.Continuous)
+        fcn.setClassificationMode(
+            QgsColorRampShader.ClassificationMode.Continuous)
         lst = [QgsColorRampShader.ColorRampItem(val - 1.5, QColor(0, 0, 0, 0)),
                QgsColorRampShader.ColorRampItem(val, QColor(0, 255, 255)),
                QgsColorRampShader.ColorRampItem(val + 1.5, QColor(0, 0, 0, 0))]
         fcn.setColorRampItemList(lst)
 
-        layers = QgsProject.instance().mapLayers().values()
-
-        for layerx in layers:
-            layerType = layerx.type()
-            if layerType == QgsMapLayer.LayerType.RasterLayer:
-                if layerx.name() in f'{int(point.x() // 1000)}-{int(point.y()) // 1000}':
-                    shader = QgsRasterShader()
-                    shader.setRasterShaderFunction(fcn)
-                    renderer = QgsSingleBandPseudoColorRenderer(
-                        layerx.dataProvider(), 1, shader)
-                    try:
-                        layerx.setRenderer(renderer)
-                        layerx.triggerRepaint()
-                        layerx.emitStyleChanged()
-                    except Exception as inst:
-                        print(type(inst))    # the exception type
-                        print(inst.args)     # arguments stored in .args
-                        print(inst)
+        if not QgsProject.instance().mapLayersByName(self.r_layer.name()):
+            QgsProject.instance().addMapLayer(self.r_layer, False)
+            self.rg.addLayer(self.r_layer)
+            shader = QgsRasterShader()
+            shader.setRasterShaderFunction(fcn)
+            renderer = QgsSingleBandPseudoColorRenderer(
+                self.r_layer.dataProvider(), 1, shader)
+            try:
+                self.r_layer.setRenderer(renderer)
+                self.r_layer.triggerRepaint()
+                self.r_layer.emitStyleChanged()
+            except Exception as inst:
+                print(type(inst))    # the exception type
+                print(inst.args)     # arguments stored in .args
+                print(inst)
 #   QgsProject.instance().reloadAllLayers()
 
 

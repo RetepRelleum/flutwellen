@@ -32,7 +32,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 from qgis.PyQt.QtCore import QSettings, QTranslator, QCoreApplication, Qt
 from qgis.PyQt.QtGui import QIcon, QGuiApplication, QCursor
 from qgis.PyQt.QtWidgets import QAction
-from ..Flutwellen_dialog import FlutwellenDialog
+from .Flutwellen_dialog import FlutwellenDialog
 import os.path
 from qgis.core import QgsProject, QgsSettings, QgsRasterLayer
 import qgis.utils
@@ -41,7 +41,6 @@ from .Layer import DammL, FlussL
 from .Querschnitt_Zeichnen import Querschnitt
 from .Querschnitt3D import Querschnitt3D
 from .Dgm import Dgm
-from ..resources import *
 
 
 class Flutwelle:
@@ -164,7 +163,8 @@ class Flutwelle:
     def initGui(self):
         """Create the menu entries and toolbar icons inside the QGIS GUI."""
 
-        icon_path = ':/plugins/Flutwelle/icon.png'
+        icon_path = os.path.join(os.path.dirname(__file__), 'icon.svg')
+
         self.add_action(
             icon_path,
             text=self.tr(u'Flutwelle'),
@@ -232,9 +232,15 @@ class Flutwelle:
             self.dlg.pushButton_3.setEnabled(False)
 
     def querschnitt3D(self):
-        Querschnitt3D(self.dlg.lx.value(), self.dlg.la.value(),
+        Querschnitt3D(int(self.dlg.lx.value()*10), self.dlg.la.value(),
                       self.dlg.q_bruecke.value(), self.dlg.mQgsFileWidget.filePath(),
-                      self.dlg.lineEditProjetName.text())
+                      self.dlg.lineEditProjetName.text(), self.dlg.mpl3DCanvas)
+
+ #             text = 'Koordinaten\n'
+ #               text += f'{self.sep(int(p1.x()))} / {self.sep(int(p1.y()))}\n'
+ #               text += self.damm.getData(laenge)
+ #               mpl3DCanvas.axes.text(0, 0, np.nanmin(Z) + (np.nanmax(Z) - np.nanmin(Z)) / 4, text,
+ #                                     size=10, color='black', ha='left', va='center_baseline', wrap=True)
 
     def on_change(self):
         if self.dlg.checkBoxPerimeter.isChecked():
@@ -246,6 +252,10 @@ class Flutwelle:
                 p.removeMapLayer(gebiet[0].id())
                 self.iface.mapCanvas().refreshAllLayers()
 
+    def onSpinBoxMaxFlusslaenge(self):
+        self.dlg.lx.setRange(
+            4, int(self.dlg.spinBoxMaxFlusslaenge.value()*100))
+
     def run(self):
         """Run method that performs all the real work"""
 
@@ -253,7 +263,9 @@ class Flutwelle:
         # Only create GUI ONCE in callback, so that it will only load when the plugin is started
         s = QgsSettings()
         self.fp = s.value("flutwelle/tiffPath", "default text")
-        self.dlg = FlutwellenDialog(qgis.utils.iface.mainWindow())
+        self.dlg = FlutwellenDialog()
+        self.dlg.lx.setRange(
+            4, int(self.dlg.spinBoxMaxFlusslaenge.value()*100))
         self.dlg.pushButton.clicked.connect(self.buttonPressed)
         self.dlg.pushButton_2.clicked.connect(self.buttonPressed2)
         self.dlg.rBd.clicked.connect(self.check_button)
@@ -268,7 +280,8 @@ class Flutwelle:
         self.dlg.spBl.valueChanged.connect(self.check_button)
         self.dlg.sBv.valueChanged.connect(self.check_button)
         self.dlg.checkBoxPerimeter.stateChanged.connect(self.on_change)
-
+        self.dlg.spinBoxMaxFlusslaenge.valueChanged.connect(
+            self.onSpinBoxMaxFlusslaenge)
         self.dlg.pushButton_2.setEnabled(False)
 
         self.dlg.tabWidget.setCurrentIndex(0)
@@ -309,6 +322,7 @@ class Flutwelle:
         if result:
             pass
         else:
-            QGuiApplication.setOverrideCursor(QCursor(Qt.CursorShape.ArrowCursor))
+            QGuiApplication.setOverrideCursor(
+                QCursor(Qt.CursorShape.ArrowCursor))
             if self.tool:
                 self.tool.cancel()

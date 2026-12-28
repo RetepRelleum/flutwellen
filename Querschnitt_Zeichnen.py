@@ -35,6 +35,8 @@ import qgis.utils
 from qgis.core import QgsTask, QgsLineString, QgsPoint, QgsPolygon, QgsPointXY, QgsFeatureRequest, QgsProject
 from .Raster import Raster, Mupe
 from .Layer import DammL, FlussL, IntL
+import math
+import bisect
 
 
 class Querschnitt(QgsTask):
@@ -86,12 +88,42 @@ class Querschnitt(QgsTask):
           analysis or visualization.
     """
 
+    DM_TABELLE = [
+        0.001, 0.002, 0.003, 0.004, 0.005, 0.006, 0.007, 0.008, 0.009,
+        0.010, 0.020, 0.030, 0.040, 0.050, 0.060, 0.070, 0.080, 0.090,
+        0.100, 0.200, 0.300, 0.400, 0.500, 0.600, 0.700, 0.800, 0.900,
+        1.000, 2.000, 3.000, 4.000, 5.000, 6.000, 7.000, 8.000, 9.000,
+        10.00, 20.00, 30.00, 40.00, 50.00, 60.00, 70.00, 80.00, 90.00,
+        100.0, 200.0, 300.0, 400.0, 500.0, 600.0, 700.0, 800.0, 900.0, 1000.0
+    ]
+
+    _JKK_AXIS = (0.1, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 80.0)
+    _XVO_AXIS = (0, 2, 4, 6, 8, 10, 20, 30, 40, 50, 70, 85, 100, 150, 180)
+
+    _RAW_GRID = (
+        # JK^2: 0.1    0.5    1      2      5      10     20     50     80
+        (1.000, 1.000, 1.000, 1.000, 1.000, 1.000, 1.000, 1.000, 1.000),  # 0
+        (0.680, 0.780, 0.830, 0.870, 0.920, 0.950, 0.975, 0.990, 0.992),  # 2
+        (0.420, 0.580, 0.700, 0.780, 0.850, 0.900, 0.950, 0.978, 0.985),  # 4
+        (0.300, 0.460, 0.600, 0.710, 0.800, 0.860, 0.925, 0.965, 0.977),  # 6
+        (0.240, 0.390, 0.540, 0.660, 0.760, 0.825, 0.905, 0.953, 0.969),  # 8
+        (0.200, 0.340, 0.490, 0.620, 0.720, 0.790, 0.885, 0.942, 0.962),  # 10
+        (0.130, 0.245, 0.375, 0.490, 0.590, 0.680, 0.800, 0.890, 0.925),  # 20
+        (0.098, 0.190, 0.300, 0.400, 0.490, 0.585, 0.720, 0.840, 0.890),  # 30
+        (0.078, 0.155, 0.245, 0.335, 0.425, 0.520, 0.660, 0.790, 0.855),  # 40
+        (0.064, 0.130, 0.210, 0.290, 0.375, 0.470, 0.610, 0.750, 0.825),  # 50
+        (0.045, 0.098, 0.160, 0.225, 0.305, 0.395, 0.530, 0.675, 0.765),  # 70
+        (0.036, 0.082, 0.132, 0.190, 0.265, 0.350, 0.480, 0.625, 0.725),  # 85
+        (0.030, 0.070, 0.112, 0.165, 0.235, 0.315, 0.440, 0.580, 0.690),  # 100
+        (0.015, 0.040, 0.065, 0.102, 0.158, 0.225, 0.335, 0.475, 0.595),  # 150
+        (0.010, 0.029, 0.046, 0.076, 0.125, 0.185, 0.280, 0.415, 0.550),  # 180
+    )
+
     def __init__(self, dlg):
         description = 'Flutwellenberechnung 2'
         super().__init__(description, QgsTask.Flag.CanCancel)
         self.dlg = dlg
         self.raster = Raster(self.dlg.mQgsFileWidget.filePath())
-        self.raster.setVisibility(False)
         self.proName = dlg.lineEditProjetName.text()
         self.fluss = FlussL(self.proName)
         self.mupe = Mupe(self.raster)
@@ -143,7 +175,9 @@ class Querschnitt(QgsTask):
                 weiter = True
                 h1 = ls.startPoint().z()
                 h2 = point0l.z()
-                qm_qb, xvo, ki = self.qmax_div_qb(
+# ##               qm_qb, xvo, ki = self.qmax_div_qb(
+# ##                    10 * i + 10, self.vo, (h1 - h2) / (10 * i + 10), self.k)
+                qm_qb, ki, xvo = self.qmax_div_qb(
                     10 * i + 10, self.vo, (h1 - h2) / (10 * i + 10), self.k)
                 qmm = self.qb_ * qm_qb
                 typq = ''
@@ -194,24 +228,29 @@ class Querschnitt(QgsTask):
                     dq = qm2 / 100 * 15
                     dy = (niveauHoehe - hmin) / 100 * 15
                     dP = 0.15
-                    if (fmaxR - dq * dP) <= qm2 <= (fmaxR + dq) and \
-                            (ymaxR - dy * dP) <= (niveauHoehe - hmin) <= (ymaxR + dy):
-                        typq = 'Rechteck'
-                        break
-                    if (fmaxD - dq * dP) <= qm2 <= (fmaxD + dq) and \
-                            (ymaxD - dy * dP) <= (niveauHoehe - hmin) <= (ymaxD + dy):
-                        typq = 'Dreieck'
-                        break
-                    if (fmaxT - dq * dP) <= qm2 <= (fmaxT + dq) and \
-                            (ymaxT - dy * dP) <= (niveauHoehe - hmin) <= (ymaxT + dy):
-                        typq = 'Trapez'
-                        break
-                    if (fmaxP - dq * dP) <= qm2 <= (fmaxP + dq) and \
-                            (ymaxP - dy * dP) <= (niveauHoehe - hmin) <= (ymaxP + dy):
-                        typq = 'Parabel'
-                        break
-                    if qm2 > 1.5 * fmaxR or qm2 > 3 * fmaxP:
-                        typq = 'Unbekannt'
+
+                    #  Neuer ********************
+                    wassertiefe = niveauHoehe - hmin
+                    profile = {
+                        'Rechteck': (ymaxR, fmaxR, umR),
+                        'Dreieck':  (ymaxD, fmaxD, umD),
+                        'Trapez':   (ymaxT, fmaxT, umT),
+                        'Parabel':  (ymaxP, fmaxP, umP),
+                    }
+
+                    bester_fehler = float('inf')
+                    for name, (ymax, fmax, um) in profile.items():
+                        fehler = abs(qm2 - fmax) / qm2 + \
+                            abs(wassertiefe - ymax) / wassertiefe
+                        if fehler < bester_fehler:
+                            bester_fehler = fehler
+                            typq = name
+                        flaeche_ok = (fmax - dq * dP) <= qm2 <= (fmax + dq)
+                        tiefe_ok = (
+                            ymax - dy * dP) <= wassertiefe <= (ymax + dy)
+                        if flaeche_ok and tiefe_ok:
+                            break
+                    if qm2 > 2 * fmaxR or qm2 > 3 * fmaxP:
                         break
                 for p in lsr:
                     lsp.addVertex(p)
@@ -260,7 +299,6 @@ class Querschnitt(QgsTask):
                         h = niveauHoehe - p.z()
                         self.intL.insertData(
                             p, intens, v, h, i * 10, p.m(), niveauHoehe, el)
-            self.raster.setVisibility(False)
         except Exception as X:
             print(X)
 
@@ -276,32 +314,51 @@ class Querschnitt(QgsTask):
         lsx_.addVertex(QgsPoint(point0l_.x(), point0l_.y(), point0l_.z(), pi))
         return point0l_
 
+    def _gefaelle(self, ls, i, distanz=40.0, min_dh=0.001):
+        """Gemeinsame Basismethode zur Berechnung des Sohlgefälles."""
+        dh = (ls.pointN(i - 2).z() - ls.pointN(i + 2).z()) / distanz
+        return max(dh, min_dh)
+
+    def log_interpolation(self, x, x_list, y_list):
+        """Logarithmische Interpolation (Log-Log) passend zur Diagrammskalierung."""
+        for idx in range(1, len(x_list)):
+            if x <= x_list[idx]:
+                log_x0 = math.log10(x_list[idx - 1])
+                log_x1 = math.log10(x_list[idx])
+                log_y0 = math.log10(y_list[idx - 1])
+                log_y1 = math.log10(y_list[idx])
+
+                log_x = math.log10(x)
+                log_y = log_y0 + (log_x - log_x0) * \
+                    (log_y1 - log_y0) / (log_x1 - log_x0)
+                return 10 ** log_y
+        return y_list[-1]
+
     def r_ymax(self, ls, i, k, qmm, lae):
-        umx = 0
-        dh = (ls.pointN(i - 2).z() - ls.pointN(i + 2).z()) / 40
+        dh = self._gefaelle(ls, i)
         if dh <= 0.001:
             dh = 0.001
+
         dmax = qmm / (k * dh ** (1 / 2) * lae ** (8 / 3))
-        if dmax <= 10 ** (-3):
-            ymax = lae * dmax ** (3 / 5)
-        elif dmax > 100:
-            ymax = 1.59 * lae * dmax
+
+        if dmax <= 0.001:
+            umx = dmax ** (3 / 5)
+        elif dmax > 1000:
+            umx = 1.5874 * dmax
         else:
-            dm = [0, 0.001, 0.002, 0.003, 0.004, 0.005, 0.006, 0.007, 0.008, 0.009,
-                  0.010, 0.020, 0.030, 0.040, 0.050, 0.060, 0.070, 0.080, 0.090,
-                  0.100, 0.200, 0.300, 0.400, 0.500, 0.600, 0.700, 0.800, 0.900,
-                  1.000, 2.000, 3.000, 4.000, 5.000, 6.000, 7.000, 8.000, 9.000,
-                  10.00, 20.00, 30.00, 40.00, 50.00, 60.00, 70.00, 80.00, 90.00, 100]
-            um = [0, 0.018, 0.025, 0.033, 0.040, 0.045, 0.050, 0.055, 0.060, 0.065,
-                  0.070, 0.110, 0.150, 0.175, 0.200, 0.220, 0.250, 0.275, 0.299,
-                  0.300, 0.500, 0.700, 0.850, 1.000, 1.200, 1.400, 1.600, 1.800,
-                  2.000, 3.500, 5.000, 7.000, 9.000, 10.00, 14.00, 15.00, 17.00,
-                  20.00, 35.00, 50.00, 70.00, 90.00, 110.0, 120.00, 130.0, 143.00, 200]
-            for i in range(len(dm)):
-                if dmax < dm[i]:
-                    umx = self.interpolation(i, dmax, dm, um)
-                    break
-            ymax = lae * umx
+            # Erweiterte Tabelle (Dmax bis 1000, ohne 0 wegen Logarithmus)
+            um = [
+                0.0161, 0.0245, 0.0314, 0.0375, 0.0430, 0.0482, 0.0530, 0.0577, 0.0621,
+                0.0663, 0.1031, 0.1341, 0.1622, 0.1883, 0.2131, 0.2368, 0.2597, 0.2820,
+                0.3037, 0.5030, 0.6860, 0.8615, 1.0327, 1.2012, 1.3677, 1.5329, 1.6970,
+                1.8604, 3.4727, 5.0703, 6.6634, 8.2544, 9.8442, 11.4334, 13.0222, 14.6107,
+                16.1990, 32.0771, 47.9525, 63.8272, 79.7017, 95.5759, 111.4502, 127.3243, 143.1985,
+                159.0726, 317.8131, 476.5534, 635.2935, 794.0337, 952.7738, 1111.5139, 1270.2541, 1428.9942, 1587.7343
+            ]
+
+            umx = self.log_interpolation(dmax, self.DM_TABELLE, um)
+
+        ymax = lae * umx
         return ymax, lae * ymax, umx
 
     def interpolation(self, i, dmax, dm, um):
@@ -313,89 +370,88 @@ class Querschnitt(QgsTask):
         return umx
 
     def d_ymax(self, ls, i, k, qmm, m):
-        umx = 0
-        dh = (ls.pointN(i - 2).z() - ls.pointN(i + 2).z()) / 40
+        dh = self._gefaelle(ls, i)
         if dh <= 0.001:
             dh = 0.001
+
         dmax = qmm * (1 + m ** 2) ** (1 / 3) / \
             (k * dh ** (1 / 2) * m ** (5 / 3))
-        if dmax <= 10 ** (-3):
-            ymax = 1.2 * dmax ** (3 / 8)
-        elif dmax > 100:
-            ymax = 1.2 * dmax ** (3 / 8)
-        else:
-            dm = [0, 0.001, 0.002, 0.003, 0.004, 0.005, 0.006, 0.007, 0.008, 0.009,
-                  0.010, 0.020, 0.030, 0.040, 0.050, 0.060, 0.070, 0.080, 0.090,
-                  0.100, 0.200, 0.300, 0.400, 0.500, 0.600, 0.700, 0.800, 0.900,
-                  1.000, 2.000, 3.000, 4.000, 5.000, 6.000, 7.000, 8.000, 9.000,
-                  10.00, 20.00, 30.00, 40.00, 50.00, 60.00, 70.00, 80.00, 90.00, 100]
-            um = [0, 0.008, 0.011, 0.013, 0.015, 0.016, 0.017, 0.018, 0.019, 0.020,
-                  0.021, 0.028, 0.031, 0.035, 0.039, 0.041, 0.045, 0.048, 0.049,
-                  0.050, 0.060, 0.075, 0.080, 0.090, 0.100, 0.110, 0.120, 0.130,
-                  0.140, 0.170, 0.185, 0.210, 0.230, 0.250, 0.280, 0.280, 0.290,
-                  0.300, 0.380, 0.420, 0.500, 0.550, 0.580, 0.600, 0.650, 0.680, 0.700]
-            for i in range(len(dm)):
-                if dmax < dm[i]:
-                    umx = self.interpolation(i, dmax, dm, um)
-                    break
+
+        if dmax <= 0.001:
+            umx = 0.11892 * dmax ** (3 / 8)
             ymax = 10 * umx
+        elif dmax > 1000:
+            umx = 0.11892 * dmax ** (3 / 8)
+            ymax = 10 * umx
+        else:
+            # Erweiterte Tabelle für Dreiecksprofil (Dmax bis 1000, ohne 0 für Log-Interpolation)
+            um = [
+                0.00892, 0.01156, 0.01346, 0.01500, 0.01631, 0.01746, 0.01850, 0.01945, 0.02033,
+                0.02115, 0.02742, 0.03193, 0.03557, 0.03867, 0.04141, 0.04387, 0.04612, 0.04821,
+                0.05015, 0.06503, 0.07571, 0.08434, 0.09170, 0.09819, 0.10403, 0.10937, 0.11431,
+                0.11892, 0.15422, 0.17955, 0.20000, 0.21746, 0.23284, 0.24670, 0.25937, 0.27108,
+                0.28201, 0.36572, 0.42577, 0.47427, 0.51567, 0.55216, 0.58502, 0.61506, 0.64283,
+                0.66874, 0.86725, 1.00967, 1.12468, 1.22284, 1.30938, 1.38730, 1.45853, 1.52440, 1.58583
+            ]
+
+            umx = self.log_interpolation(dmax, self.DM_TABELLE, um)
+            ymax = 10 * umx
+
         return ymax, m * ymax ** 2, umx
 
     def t_ymax(self, ls, i, k, qmm, m, lae):
-        umx = 0
-        dh = (ls.pointN(i - 2).z() - ls.pointN(i + 2).z()) / 40
+        dh = self._gefaelle(ls, i)
         if dh <= 0.001:
             dh = 0.001
+
         dmax = qmm * m ** (5 / 3) / (k * dh ** (1 / 2) * lae ** (8 / 3))
-        if dmax <= 10 ** (-3):
-            ymax = lae / m * dmax ** (3 / 5)
-        elif dmax > 100:
-            ymax = 1.3 * dmax ** (3 / 8)
+
+        if dmax <= 0.001:
+            umx = dmax ** (3 / 5)
+        elif dmax > 1000:
+            umx = 1.29684 * dmax ** (3 / 8)
         else:
-            dm = [0, 0.001, 0.002, 0.003, 0.004, 0.005, 0.006, 0.007, 0.008, 0.009,
-                  0.010, 0.020, 0.030, 0.040, 0.050, 0.060, 0.070, 0.080, 0.090,
-                  0.100, 0.200, 0.300, 0.400, 0.500, 0.600, 0.700, 0.800, 0.900,
-                  1.000, 2.000, 3.000, 4.000, 5.000, 6.000, 7.000, 8.000, 9.000,
-                  10.00, 20.00, 30.00, 40.00, 50.00, 60.00, 70.00, 80.00, 90.00, 100]
-            um = [0, 0.018, 0.025, 0.030, 0.038, 0.042, 0.048, 0.052, 0.057, 0.060,
-                  0.065, 0.095, 0.125, 0.150, 0.180, 0.190, 0.200, 0.225, 0.240,
-                  0.250, 0.375, 0.460, 0.550, 0.620, 0.690, 0.750, 0.800, 0.850,
-                  0.900, 1.250, 1.600, 1.700, 1.900, 2.100, 2.300, 2.400, 2.500,
-                  2.700, 3.500, 4.100, 4.750, 5.100, 5.500, 5.800, 6.200, 6.500, 6.900]
-            for i in range(len(dm)):
-                if dmax < dm[i]:
-                    umx = self.interpolation(i, dmax, dm, um)
-                    break
-            ymax = lae / m * umx
+            # Erweiterte Tabelle für Trapezprofil (Dmax bis 1000, ohne 0 für Log-Interpolation)
+            um = [
+                0.01588, 0.02408, 0.03073, 0.03654, 0.04178, 0.04663, 0.05115, 0.05543, 0.05949,
+                0.06338, 0.09606, 0.12240, 0.14525, 0.16579, 0.18463, 0.20214, 0.21858, 0.23413,
+                0.24892, 0.37008, 0.46384, 0.54268, 0.61174, 0.67375, 0.73036, 0.78268, 0.83148,
+                0.87733, 1.23659, 1.50017, 1.71526, 1.89999, 2.06350, 2.21120, 2.34654, 2.47190,
+                2.58901, 3.49033, 4.13976, 4.66525, 5.11425, 5.51035, 5.86723, 6.19363, 6.49553,
+                6.77719, 8.93708, 10.48785, 11.74067, 12.81012, 13.75299, 14.60211, 15.37846, 16.09630, 16.76590
+            ]
+
+            umx = self.log_interpolation(dmax, self.DM_TABELLE, um)
+
+        ymax = (lae / m) * umx
         return ymax, lae * ymax + m * ymax ** 2, umx
 
     def p_ymax(self, ls, i, k, qmm, p):
-        umx = 0
-        dh = (ls.pointN(i - 2).z() - ls.pointN(i + 2).z()) / 40
+        dh = self._gefaelle(ls, i)
         if dh <= 0.001:
             dh = 0.001
+
         dmax = qmm / (k * dh ** (1 / 2) * p ** (16 / 3))
-        if dmax <= 10 ** (-3):
-            ymax = 1.37 * p * p * dmax ** (0.46)
-        elif dmax > 100:
-            ymax = 1.86 * p * p * dmax ** (0.55)
+
+        if dmax <= 0.001:
+            umx = 1.36601 * dmax ** (6 / 13)
+        elif dmax > 1000:
+            umx = 1.86015 * dmax ** (6 / 11)
         else:
-            dm = [0, 0.001, 0.002, 0.003, 0.004, 0.005, 0.006, 0.007, 0.008, 0.009,
-                  0.010, 0.020, 0.030, 0.040, 0.050, 0.060, 0.070, 0.080, 0.090,
-                  0.100, 0.200, 0.300, 0.400, 0.500, 0.600, 0.700, 0.800, 0.900,
-                  1.000, 2.000, 3.000, 4.000, 5.000, 6.000, 7.000, 8.000, 9.000,
-                  10.00, 20.00, 30.00, 40.00, 50.00, 60.00, 70.00, 80.00, 90.00, 100]
-            um = [0, 0.060, 0.085, 0.100, 0.125, 0.140, 0.150, 0.175, 0.180, 0.190,
-                  0.195, 0.250, 0.300, 0.350, 0.400, 0.420, 0.475, 0.500, 0.520,
-                  0.550, 0.800, 1.000, 1.200, 1.400, 1.500, 1.600, 1.800, 1.900,
-                  1.990, 2.800, 3.500, 4.000, 4.500, 5.000, 5.500, 5.900, 6.200,
-                  6.500, 10.00, 13.00, 15.00, 17.50, 18.00, 19.00, 22.00, 23.00, 25.00]
-            for i in range(len(dm)):
-                if dmax < dm[i]:
-                    umx = self.interpolation(i, dmax, dm, um)
-                    break
-            ymax = p * p * umx
-        return ymax, 2 / 3 * p * ymax, umx
+            um = [
+                0.05865, 0.08181, 0.09953, 0.11447, 0.12765, 0.13958, 0.15056, 0.16079, 0.17042,
+                0.17953, 0.25357, 0.31095, 0.35970, 0.40293, 0.44223, 0.47854, 0.51248, 0.54448,
+                0.57486, 0.82347, 1.01788, 1.18391, 1.33162, 1.46623, 1.59085, 1.70752, 1.81767,
+                1.92232, 2.78201, 3.45688, 4.03431, 4.54871, 5.01789, 5.45254, 5.85968, 6.24420,
+                6.60969, 9.61538, 11.97758, 13.99990, 15.80206, 17.44622, 18.96966, 20.39686, 21.74492,
+                23.02638, 33.56801, 41.85532, 48.95123, 55.27524, 61.04518, 66.39172, 71.40068, 76.13205, 80.62977
+            ]
+
+            umx = self.log_interpolation(dmax, self.DM_TABELLE, um)
+
+        ymax = p * p * umx
+        flaeche = (2 / 3) * p * ymax ** (3 / 2)
+        return ymax, flaeche, umx
 
     def setMarker(self, pk, col):
         pnt = QgsPointXY(pk.x(), pk.y())
@@ -415,52 +471,48 @@ class Querschnitt(QgsTask):
         if col == 4:
             m.setFillColor(QColor(0, 200, 200))
 
-    def qmax_div_qb(self, x, vo, j, k):
-        jkk = abs(j) * k ** 2
-        xvo = x / vo ** (1 / 3)
-        fxx = [[0, 0.1, 0.5, 1, 2, 5, 10, 20, 50, 80],
-               [0, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-               [2, 0.7, 0.8, 0.8, 0.85, 0.9, 0.95, 0.98844, 0.99, 0.992232],
-               [4, 0.4, 0.57, 0.7, 0.78, 0.85, 0.9, 0.97696, 0.97, 0.984528],
-               [6, 0.29, 0.43, 0.6, 0.72, 0.8, 0.85, 0.96556, 0.96, 0.976888],
-               [8, 0.23, 0.37, 0.55, 0.68, 0.75, 0.8, 0.95424, 0.95, 0.969312],
-               [10, 0.2, 0.34, 0.5, 0.62, 0.71, 0.78, 0.943, 0.95, 0.9618],
-               [20, 0.13, 0.25, 0.38, 0.48, 0.58, 0.68, 0.888, 0.9, 0.9252],
-               [30, 0.098, 0.19, 0.3, 0.4, 0.47, 0.58, 0.835, 0.85, 0.8902],
-               [40, 0.079, 0.15, 0.24, 0.33, 0.42, 0.52, 0.784, 0.8, 0.8568],
-               [50, 0.064, 0.13, 0.21, 0.29, 0.38, 0.48, 0.735, 0.76, 0.825],
-               [70, 0.04, 0.1, 0.16, 0.225, 0.31, 0.4, 0.643, 0.67, 0.7662],
-               [85, 0.034, 0.085, 0.13, 0.19, 0.27, 0.35, 0.57925, 0.62, 0.7263],
-               [100, 0.03, 0.073, 0.11, 0.17, 0.24, 0.32, 0.52, 0.58, 0.69],
-               [150, 0.01, 0.038, 0.062, 0.1, 0.16, 0.235, 0.355, 0.48, 0.595],
-               [180, 0.001, 0.028, 0.042, 0.078, 0.13, 0.2, 0.28, 0.4, 0.5572]]
-        xi = 0
-        for fxA in fxx[0]:
-            if jkk < fxA:
-                break
-            xi += 1
-        if xi == 0:
-            xi = 1
-        if xi == 10:
-            xi = 9
-        yi = 0
-        for fxA in fxx:
-            if xvo < fxA[0]:
-                break
-            yi += 1
-        if yi == 0:
-            yi = 1
-        if yi == 16:
-            yi = 15
-        f1 = fxx[yi][xi]
-        f2 = fxx[yi][xi - 1]
-        f3 = f1 + (f2 - f1) / (fxx[0][xi - 1] -
-                               fxx[0][xi]) * (jkk - fxx[0][xi])
-        f1 = fxx[yi][xi]
-        f2 = fxx[yi - 1][xi]
-        f4 = f1 + (f2 - f1) / (fxx[yi - 1][0] -
-                               fxx[yi][0]) * (xvo - fxx[yi][0])
-        fr = (f3 + f4) / 2
-        if fr > 1:
-            fr = 1
+    _LOG_GRID = tuple(
+        tuple(math.log(val) for val in row) for row in _RAW_GRID
+    )
+
+    @classmethod
+    def _interpolate_log_grid(cls, jkk: float, xvo: float) -> float:
+        # Zellindizes via binärer Suche bestimmen und auf Tabellenbereich begrenzen
+        xi = min(max(bisect.bisect_left(cls._JKK_AXIS, jkk), 1),
+                 len(cls._JKK_AXIS) - 1)
+        yi = min(max(bisect.bisect_left(cls._XVO_AXIS, xvo), 1),
+                 len(cls._XVO_AXIS) - 1)
+
+        # Normierte Position (0.0 bis 1.0) innerhalb der Tabellenzelle
+        x0, x1 = cls._JKK_AXIS[xi - 1], cls._JKK_AXIS[xi]
+        y0, y1 = cls._XVO_AXIS[yi - 1], cls._XVO_AXIS[yi]
+
+        tx = max(0.0, min(1.0, (jkk - x0) / (x1 - x0)))
+        ty = max(0.0, min(1.0, (xvo - y0) / (y1 - y0)))
+
+        # Vorberechnete Log-Eckwerte auslesen
+        row_top = cls._LOG_GRID[yi - 1]
+        row_bot = cls._LOG_GRID[yi]
+
+        q00, q10 = row_top[xi - 1], row_top[xi]
+        q01, q11 = row_bot[xi - 1], row_bot[xi]
+
+        # Bilineare Interpolation im Log-Raum
+        log_fr = (
+            q00 * (1.0 - tx) * (1.0 - ty)
+            + q10 * tx * (1.0 - ty)
+            + q01 * (1.0 - tx) * ty
+            + q11 * tx * ty
+        )
+
+        return min(1.0, math.exp(log_fr))
+
+    def qmax_div_qb(self, x: float, vo: float, j: float, k: float) -> tuple[float, float, float]:
+        if vo <= 0:
+            raise ValueError("Stauvolumen 'vo' muss grösser als 0 sein.")
+
+        jkk = abs(j) * (k ** 2)
+        xvo = x / (vo ** (1.0 / 3.0))
+        fr = self._interpolate_log_grid(jkk, xvo)
+
         return fr, jkk, xvo

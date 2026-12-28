@@ -86,14 +86,15 @@ class DammZeichnen(QgsMapTool):
                     teer = "Bitte Kopieren sie die nötigen Dateien herunter "
                     teer += "https://www.swisstopo.admin.ch/de/hoehenmodell-swissalti3d"
                     qgis.utils.iface.messageBar().pushMessage(
-                        "Error", teer, level= Qgis.MessageLevel.Critical)
+                        "Error", teer, level=Qgis.MessageLevel.Critical)
             elif self.p2 is NULL:
                 try:
                     coord_transform = self.canvas.getCoordinateTransform()
                     map_coords = coord_transform.toMapCoordinates(event.pos())
                     self.p2 = self.mupe.getPoint(map_coords)
                     self.polyline.reset(Qgis.GeometryType.Line)
-                    QGuiApplication.setOverrideCursor(QCursor(Qt.CursorShape.ArrowCursor))
+                    QGuiApplication.setOverrideCursor(
+                        QCursor(Qt.CursorShape.ArrowCursor))
                     self.c_run = CreateFluss(
                         self.p1, self.p2, self.raster, self.dlg)
                     # self.c_run.run()
@@ -109,12 +110,13 @@ class DammZeichnen(QgsMapTool):
         if self.p1 is not NULL and self.p2 is NULL:
             p2 = self.mupe.getPoint(
                 self.canvas.getCoordinateTransform().toMapCoordinates(event.pos()))
-            self.raster.mark_line(p2, self.p1.z())
-            self.polyline.reset(Qgis.GeometryType.Line)
-            self.polyline.addPoint(self.mupe.getPointXY(self.p1))
-            self.polyline.addPoint(self.mupe.getPointXY(p2))
-            self.polyline.setColor(QColor(255, 0, 0, 255))
-            self.polyline.setWidth(3)
+            if self.p1.distance(p2) < 1000:
+                self.raster.mark_line(p2, self.p1.z())
+                self.polyline.reset(Qgis.GeometryType.Line)
+                self.polyline.addPoint(self.mupe.getPointXY(self.p1))
+                self.polyline.addPoint(self.mupe.getPointXY(p2))
+                self.polyline.setColor(QColor(255, 0, 0, 255))
+                self.polyline.setWidth(3)
 
     def canvasReleaseEvent(self, event):
         pass
