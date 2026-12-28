@@ -28,9 +28,9 @@ from PyQt6.QtWidgets import QProgressBar, QSpinBox, QSlider
 from qgis.gui import QgsFileWidget
 from PyQt6.QtCore import Qt
 import os.path
-from qgis.PyQt.QtGui import QIcon
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
+from PyQt6.QtGui import QIcon
 
 
 class Mpl3DCanvas(FigureCanvas):
@@ -164,8 +164,14 @@ class FlutwellenDialog(QDialog):
     def querschnitt(self):
         self.tab_3 = QWidget()
         tab_layout = QVBoxLayout()
+        self.printTab = QWidget()
+        printTabSub = QHBoxLayout()
         self.mpl3DCanvas = Mpl3DCanvas()
-        tab_layout.addWidget(self.mpl3DCanvas, 1)
+        self.i3eText = QLabel('')
+        printTabSub.addWidget(self.i3eText)
+        printTabSub.addWidget(self.mpl3DCanvas, 1)
+        self.printTab.setLayout(printTabSub)
+        tab_layout.addWidget(self.printTab, 1)
 
         layoutH = QHBoxLayout()
         layoutH.addWidget(QLabel(self.tr("Abstand zu Bresche")))
@@ -196,7 +202,13 @@ class FlutwellenDialog(QDialog):
         layoutH2.addWidget(self.q_bruecke)
         layoutH2.addWidget(QLabel(self.tr("m ü. M.")))
         tab_layout.addLayout(layoutH2)
+        layoutH3 = QHBoxLayout()
         self.pushButton_3 = QPushButton(self.tr("3D Modell"))
-        tab_layout.addWidget(self.pushButton_3)
+        layoutH3.addWidget(self.pushButton_3, 1)
+        self.pushButton_4 = QPushButton(
+            QIcon.fromTheme(QIcon.ThemeIcon.DocumentPrint), None)
+        layoutH3.addWidget(self.pushButton_4)
+        tab_layout.addLayout(layoutH3)
+
         self.tab_3.setLayout(tab_layout)
         return self.tab_3

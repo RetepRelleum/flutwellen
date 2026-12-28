@@ -122,8 +122,7 @@ class Querschnitt3D:
 
         Y1 = np.array([0, llx / 2, llx])
         X1 = np.array([0, 10, 20])
-        plt.style.use('_mpl-gallery')
-     #   fig, ax = plt.subplots(subplot_kw={"projection": "3d"})
+    #    plt.style.use('_mpl-gallery')
         mpl3DCanvas.axes.cla()
         mpl3DCanvas.axes.plot_surface(Y, X, Z, alpha=0.5, color='limegreen',
                                       label='Gelaende', linewidth=0.5, edgecolor='gray')
@@ -162,8 +161,6 @@ class Querschnitt3D:
                                           label='Bruecke', linewidth=0.25, edgecolor='black')
         mpl3DCanvas.axes.text(llx, 0, p1.z(), 'Quote Abfluss',
                               size=12, color='blue', ha='right', va='center')
-        mpl3DCanvas.axes.text(llx / 2, 0, np.nanmax(Z), projekt,
-                              size=16, color='blue', ha='center', va='bottom')
         mpl3DCanvas.axes.text(llx, 0, p1.m(), 'Energielinienhöhe',
                               size=12, color='red', ha='right', va='bottom')
         mpl3DCanvas.axes.text(llx, 0, np.nanmin(Z), 'Flussbett',
@@ -178,8 +175,8 @@ class Querschnitt3D:
             int(-llx / 100.0 * 5.0), int(llx + llx / 100.0 * 5.0))
         mpl3DCanvas.axes.set_ylim(
             int(-llx / 100.0 * 5.0), int(llx + llx / 100.0 * 5.0))
-
-        plt.show()
+        mpl3DCanvas.draw()
+        mpl3DCanvas.flush_events()
 
     def sep(self, s):
         ret = ''

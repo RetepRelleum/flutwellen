@@ -31,7 +31,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 """
 from qgis.PyQt.QtCore import QSettings, QTranslator, QCoreApplication, Qt
 from qgis.PyQt.QtGui import QIcon, QGuiApplication, QCursor
-from qgis.PyQt.QtWidgets import QAction
+from qgis.PyQt.QtWidgets import QAction, QFileDialog
 from .Flutwellen_dialog import FlutwellenDialog
 import os.path
 from qgis.core import QgsProject, QgsSettings, QgsRasterLayer
@@ -235,12 +235,23 @@ class Flutwelle:
         Querschnitt3D(int(self.dlg.lx.value()*10), self.dlg.la.value(),
                       self.dlg.q_bruecke.value(), self.dlg.mQgsFileWidget.filePath(),
                       self.dlg.lineEditProjetName.text(), self.dlg.mpl3DCanvas)
+        damm = DammL(self.dlg.lineEditProjetName.text())
+        text = damm.getData(self.dlg.lx.value()*10)
+        self.dlg.i3eText.setText(text)
 
- #             text = 'Koordinaten\n'
- #               text += f'{self.sep(int(p1.x()))} / {self.sep(int(p1.y()))}\n'
- #               text += self.damm.getData(laenge)
- #               mpl3DCanvas.axes.text(0, 0, np.nanmin(Z) + (np.nanmax(Z) - np.nanmin(Z)) / 4, text,
- #                                     size=10, color='black', ha='left', va='center_baseline', wrap=True)
+    def printQ(self):
+        file_path, selected_filter = QFileDialog.getSaveFileName(
+            self.dlg,
+            "Layout speichern unter",                  # Dialog-Titel
+            "layout_export.png",                       # Standard-Dateiname
+            "PNG Bilder (*.png);;JPEG Bilder (*.jpg)"  # Dateifilter
+        )
+
+        # 2. Abbrechen abfangen (falls Nutzer auf 'Abbrechen' klickt, ist file_path leer)
+        if not file_path:
+            return
+        aa = self.dlg.printTab.grab()
+        aa.save(file_path)
 
     def on_change(self):
         if self.dlg.checkBoxPerimeter.isChecked():
@@ -274,6 +285,7 @@ class Flutwelle:
         self.dlg.rBt.clicked.connect(self.check_button)
         self.dlg.rBp.clicked.connect(self.check_button)
         self.dlg.pushButton_3.clicked.connect(self.querschnitt3D)
+        self.dlg.pushButton_4.clicked.connect(self.printQ)
         self.dlg.spBh.valueChanged.connect(self.check_button)
         self.dlg.spBb.valueChanged.connect(self.check_button)
         self.dlg.spBbu.valueChanged.connect(self.check_button)

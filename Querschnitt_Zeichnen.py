@@ -241,7 +241,7 @@ class Querschnitt(QgsTask):
                     bester_fehler = float('inf')
                     for name, (ymax, fmax, um) in profile.items():
                         fehler = abs(qm2 - fmax) / qm2 + \
-                            abs(wassertiefe - ymax) / wassertiefe
+                            (abs(wassertiefe - ymax) / wassertiefe)**2
                         if fehler < bester_fehler:
                             bester_fehler = fehler
                             typq = name

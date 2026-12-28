@@ -131,8 +131,9 @@ class DammL(Layer):
     """
 
     def __init__(self, projektGroup: QVariant.String):
-
+        
         self.damm = QgsProject.instance().mapLayersByName("Damm")
+        self.projektGroup=projektGroup;
         if not self.damm:
             self.damm = QgsVectorLayer(
                 "MultiPolygonZ?crs=epsg:2056", "Damm", "memory")
@@ -187,16 +188,21 @@ class DammL(Layer):
     def getData(self, pos):
         expression = f'"laenge"={pos}'
         request = QgsFeatureRequest().setFilterExpression(expression)
-        ret = ''
         for fi in self.damm.getFeatures(request):
-            ret += f'Schnitt bei {self.sep(int(fi['laenge']))} m\n'
-            ret += f'v {round(fi['v'], 2)} m/s\n'
-            ret += f'q {round(fi['q'], 2)} m3/s\n'
-            ret += f't {fi['t']}\n'
-            ret += f'Form {fi['type_b']}'
+            p = fi.geometry().vertexAt(0)
+            ret = f'{self.projektGroup}\n\n'
+            ret += f'Koordinaten \t{round(p.x(), 0)} / {round(p.y(), 0)}\n'
+            ret += f'Schnitt bei \t{self.sep(int(fi['laenge']))} m\n'
+            ret += f'v \t\t{round(fi['v'], 2)} m/s\n'
+            ret += f'q \t\t{round(fi['q'], 2)} m3/s\n'
+            ret += f't \t\t{fi['t']}\n'
+            ret += f'Form \t\t{fi['type_b']} \n'
+            ret += f'ymax \t\t{round(fi['hoehe'], 2)} m\n'
+            ret += f'X/(Vo)^1/3 \t{round(fi['xvo'], 2)} \n'
+            ret += f'JK^2 \t\t{round(fi['jkk'], 2)} \n'
+            ret += f'Umax \t\t{round(fi['um'], 2)} \n'
             if fi['type'] == 'Ueberlauf':
-                ret += '\nÜberlauf'
-
+                ret += 'Überlauf'
             break
         return ret
 
