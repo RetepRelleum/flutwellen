@@ -35,10 +35,13 @@ from qgis.core import (QgsProject, QgsVectorLayer, QgsField,
                        QgsCategorizedSymbolRenderer)
 from qgis.core import (QgsTextFormat, QgsVectorLayerSimpleLabeling,
                        QgsFeatureRequest, QgsGeometry, QgsFeature,
-                       QgsPoint, QgsLineString)
+                       QgsPoint, QgsLineString, QgsPointXY)
 from qgis.core import QgsPalLayerSettings, QgsPolygon, QgsSymbol, QgsRendererRange, QgsGraduatedSymbolRenderer
 from qgis.PyQt.QtGui import QColor
 import math
+from qgis.gui import QgsRubberBand
+from qgis.core import QgsWkbTypes
+from qgis.utils import iface
 
 
 class Layer:
@@ -131,9 +134,23 @@ class DammL(Layer):
     """
 
     def __init__(self, projektGroup: QVariant.String):
-        
+        canvas = iface.mapCanvas()
+        self.rb = []
+        rb = QgsRubberBand(canvas, QgsWkbTypes.PointGeometry)
+        rb.setColor(QColor(255, 0, 0, 200))
+        rb.setWidth(10)
+        self.rb.append(rb)
+        rb = QgsRubberBand(canvas, QgsWkbTypes.PointGeometry)
+        rb.setColor(QColor(255, 0, 0, 200))
+        rb.setWidth(7)
+        self.rb.append(rb)
+        rb = QgsRubberBand(canvas, QgsWkbTypes.PointGeometry)
+        rb.setColor(QColor(255, 0, 0, 200))
+        rb.setWidth(3)
+        self.rb.append(rb)
+
         self.damm = QgsProject.instance().mapLayersByName("Damm")
-        self.projektGroup=projektGroup;
+        self.projektGroup = projektGroup
         if not self.damm:
             self.damm = QgsVectorLayer(
                 "MultiPolygonZ?crs=epsg:2056", "Damm", "memory")
@@ -185,6 +202,14 @@ class DammL(Layer):
         else:
             self.damm = self.damm[0]
 
+    def __del__(self):
+        canvas = iface.mapCanvas()
+        for rub in self.rb:
+            canvas.scene().removeItem(rub)
+
+
+
+
     def getData(self, pos):
         expression = f'"laenge"={pos}'
         request = QgsFeatureRequest().setFilterExpression(expression)
@@ -205,6 +230,17 @@ class DammL(Layer):
                 ret += 'Überlauf'
             break
         return ret
+
+    def markPos(self, pos):
+        for lxx in range(0, 3):
+            self.rb[lxx].reset(QgsWkbTypes.PointGeometry)
+            expression = f'"laenge"={(pos-lxx)*10}'
+            request = QgsFeatureRequest().setFilterExpression(expression)
+            for fi in self.damm.getFeatures(request):
+                px = fi.geometry().vertexAt(0)
+                pt = QgsPointXY(px.x(), px.y())
+                self.rb[lxx].addPoint(pt)
+                break
 
     def sep(self, s):
         ret = ''

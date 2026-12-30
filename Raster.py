@@ -64,14 +64,14 @@ class Raster:
             return 0
 
     def getR_Layer(self, p: QgsPoint):
-        lname = f"{int(p.x() // 1000)}-{int(p.y() // 1000)}"
+        lname = f"{int(p.x() / 1000)}-{int(p.y() / 1000)}"
         if lname == self.r_layer.name():
             return self.r_layer
         r_layer = QgsProject.instance().mapLayersByName(lname)
         if not r_layer:
             tiff = f'{self.tiffPath}/*{lname}*.tif'
             self.rasterDownloader.getData(p.x(), p.y())
-            pfad = glob.glob(tiff, recursive=True)
+            pfad = glob.glob(tiff, recursive=False)
             if len(pfad) > 0:
                 self.r_layer = QgsRasterLayer(pfad[0], lname)
                 return self.r_layer

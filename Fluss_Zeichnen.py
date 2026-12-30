@@ -81,6 +81,8 @@ class CreateFluss(QgsTask):
             self.dlg.sBQb.setValue(qb)
             if l_ > 0 and v_ > 0 and qb > 0:
                 self.dlg.pushButton_2.setEnabled(True)
+            self.dlg.raise_()
+            self.dlg.activateWindow()
         else:
             print("Finished Function False ")
 
@@ -252,22 +254,24 @@ class CreateFluss(QgsTask):
                 break
 
         if self.fluss:
-            dalt = 1000
+            dalt = 100000
             self.addfluss = False
             for vertex in geom.vertices():
                 dneu = vertex.distance(ls.endPoint())
                 if (vertex.distance(ls.endPoint()) < 20 and dneu < dalt and not self.addfluss
-                        or (dneu > dalt and not (dalt == 1000))):
+                        or (dneu > dalt and not (dalt == 100000) and dneu < 40)):
                     p = self.mupe.getPoint(vertex.x(), vertex.y()).clone()
                     ls.addVertex(p)
                     self.addfluss = True
                 elif self.addfluss:
                     p = self.mupe.getPoint(vertex.x(), vertex.y()).clone()
-                    ls.addVertex(p)
                     if ls.length() >= (self.fllae * 1000):
+                        self.addfluss = False
                         break
+                    ls.addVertex(p)
+                
                 dalt = dneu
-            while True:
+            while self.addfluss:
                 geom = self.flussdata.next(
                     ls.endPoint().x(), ls.endPoint().y())
                 if not geom:

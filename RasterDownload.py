@@ -24,16 +24,17 @@ class RasterDownloader:
         xx = int(x/1000)
         yy = int(y/1000)
 
-        for datei in ordner.glob(f"*{xx}-{yy}.tif"):
+        for datei in ordner.glob(f"{xx}-{yy}.tif",):
             return
 
-        xmi, ymi = self.lv95_to_wgs84(x - 100, y - 100)
-        xma, yma = self.lv95_to_wgs84(x + 100, y + 100)
+        xmi, ymi = self.lv95_to_wgs84((xx - 1)*1000, (yy - 1)*1000)
+        xma, yma = self.lv95_to_wgs84((xx + 1)*1000, (yy + 1)*1000)
 
         bbox_str = f"{xmi},{ymi},{xma},{yma}"
         params = {
             "bbox": bbox_str,
-            "limit": 100
+            "limit": 100,
+            "sortby": '-properties.datetime'
         }
 
         url = QUrl(self.items_url + "?"+f"{urllib.parse.urlencode(params)}")
@@ -48,30 +49,27 @@ class RasterDownloader:
 
         geojson_data = json.loads(raw_geojson)
         features = geojson_data.get("features", [])
-        jahr = 1000
 
         for feature in features:
             assets = feature.get("assets", {})
 
             for asset in assets.values():
+
                 is_tif = asset.get(
                     "type") == "image/tiff; application=geotiff; profile=cloud-optimized"
                 gsd = asset.get("gsd")
                 epsg = asset.get("proj:epsg", 2056)
-                fn = os.path.basename(asset["href"])
-                if is_tif and gsd == 0.5 and epsg == 2056 and jahr < int(fn[12:16]):
+                if is_tif and gsd == 0.5 and epsg == 2056:
                     download_url = asset["href"]
                     filename = os.path.basename(download_url)
                     filename = filename[17:26]+".tif"
                     filepath = os.path.join(self.path, filename)
-                    jahr = int(fn[12:16])
-
-            if not os.path.exists(filepath):
-                with requests.get(download_url, stream=True, timeout=60) as r:
-                    r.raise_for_status()
-                    with open(filepath, "wb") as f:
-                        for chunk in r.iter_content(chunk_size=8192):
-                            f.write(chunk)
+                    if not os.path.exists(filepath):
+                        with requests.get(download_url, stream=True, timeout=60) as r:
+                            r.raise_for_status()
+                            with open(filepath, "wb") as f:
+                                for chunk in r.iter_content(chunk_size=8192):
+                                    f.write(chunk)
 
     def lv95_to_wgs84(self, e: float, n: float) -> tuple[float, float]:
         y = (e - 2_600_000.0) / 1_000_000.0

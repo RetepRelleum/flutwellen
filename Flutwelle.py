@@ -45,6 +45,7 @@ from .Dgm import Dgm
 
 class Flutwelle:
     """QGIS Plugin Implementation."""
+    FILEPATH = 'flutwellen/tiffPath'
 
     def __init__(self, iface):
         """Constructor.
@@ -194,12 +195,13 @@ class Flutwelle:
         root = QgsProject.instance().layerTreeRoot()
         gr = root.findGroup(self.dlg.lineEditProjetName.text())
         gr.setExpanded(True)
-        self.dlg.tabWidget.setCurrentIndex(2)
+        self.dlg.tabWidget.setCurrentIndex(1)
 
     def fileChanged(self, path):
         self.dlg.pushButton.setEnabled(True)
         s = QgsSettings()
-        s.setValue("flutwelle/tiffPath", path)
+        self.fp = path
+        s.setValue(self.FILEPATH, path)
         Dgm(self.dlg.mQgsFileWidget.filePath(), self.iface)
 
     def check_button(self):
@@ -267,16 +269,25 @@ class Flutwelle:
         self.dlg.lx.setRange(
             4, int(self.dlg.spinBoxMaxFlusslaenge.value()*100))
 
+    def lxChange(self, value: int):
+        self.damml = DammL('')
+        self.damml.markPos(value)
+
     def run(self):
         """Run method that performs all the real work"""
 
         # Create the dialog with elements (after translation) and keep reference
         # Only create GUI ONCE in callback, so that it will only load when the plugin is started
         s = QgsSettings()
-        self.fp = s.value("flutwelle/tiffPath", "default text")
+        project_path = QgsProject.instance().homePath()
+        start_dir = project_path if project_path else os.path.expanduser("~")
+        self.fp = s.value(self.FILEPATH, start_dir)
+
         self.dlg = FlutwellenDialog()
+
         self.dlg.lx.setRange(
             4, int(self.dlg.spinBoxMaxFlusslaenge.value()*100))
+        self.dlg.lx.valueChanged.connect(self.lxChange)
         self.dlg.pushButton.clicked.connect(self.buttonPressed)
         self.dlg.pushButton_2.clicked.connect(self.buttonPressed2)
         self.dlg.rBd.clicked.connect(self.check_button)

@@ -37,6 +37,7 @@ from .Raster import Raster, Mupe
 from .Layer import DammL, FlussL, IntL
 import math
 import bisect
+import sys
 
 
 class Querschnitt(QgsTask):
@@ -175,8 +176,6 @@ class Querschnitt(QgsTask):
                 weiter = True
                 h1 = ls.startPoint().z()
                 h2 = point0l.z()
-# ##               qm_qb, xvo, ki = self.qmax_div_qb(
-# ##                    10 * i + 10, self.vo, (h1 - h2) / (10 * i + 10), self.k)
                 qm_qb, ki, xvo = self.qmax_div_qb(
                     10 * i + 10, self.vo, (h1 - h2) / (10 * i + 10), self.k)
                 qmm = self.qb_ * qm_qb
@@ -184,6 +183,7 @@ class Querschnitt(QgsTask):
                 pil = 1
                 pir = -1
 
+                bester_fehler_alt = sys.float_info.max
                 while weiter:
                     ueberlauf = False
                     if point0l.z() <= niveauHoehe and point0l.z() != 0.0:
@@ -225,9 +225,6 @@ class Querschnitt(QgsTask):
                         ls, i, self.k, qmm, ((laenge_ - lt) / 2) / (niveauHoehe - hmin), lt)
                     ymaxP, fmaxP, umP = self.p_ymax(
                         ls, i, self.k, qmm, laenge_)
-                    dq = qm2 / 100 * 15
-                    dy = (niveauHoehe - hmin) / 100 * 15
-                    dP = 0.15
 
                     #  Neuer ********************
                     wassertiefe = niveauHoehe - hmin
@@ -241,64 +238,75 @@ class Querschnitt(QgsTask):
                     bester_fehler = float('inf')
                     for name, (ymax, fmax, um) in profile.items():
                         fehler = abs(qm2 - fmax) / qm2 + \
-                            (abs(wassertiefe - ymax) / wassertiefe)**2
+                            (abs(wassertiefe - ymax) / wassertiefe)*1.5
                         if fehler < bester_fehler:
                             bester_fehler = fehler
                             typq = name
-                        flaeche_ok = (fmax - dq * dP) <= qm2 <= (fmax + dq)
-                        tiefe_ok = (
-                            ymax - dy * dP) <= wassertiefe <= (ymax + dy)
-                        if flaeche_ok and tiefe_ok:
-                            break
-                    if qm2 > 2 * fmaxR or qm2 > 3 * fmaxP:
+
+                    if bester_fehler_alt > bester_fehler:
+                        bester_fehler_alt = bester_fehler
+                        lsla = lsl.clone()
+                        lsra = lsr.clone()
+                        lsxa = lsx.clone()
+                        typqa = typq
+                        if typq == "Rechteck":
+                            ymax = ymaxR
+                            fmax = fmaxR
+                            um = umR
+                        elif typq == "Dreieck":
+                            ymax = ymaxD
+                            fmax = fmaxD
+                            um = umD
+                        elif typq == "Trapez":
+                            ymax = ymaxT
+                            fmax = fmaxT
+                            um = umT
+                        elif typq == "Parabel":
+                            ymax = ymaxP
+                            fmax = fmaxP
+                            um = umP
+                        qmma = qmm
+                        niveauHoehea = niveauHoehe
+                        laengea = laenge_
+
+                    if qm2 > 1.5 * fmaxR:
                         break
-                for p in lsr:
+
+                for p in lsra:
                     lsp.addVertex(p)
-                for p in lsl.reversed():
+                for p in lsla.reversed():
                     lsp.addVertex(p)
                 querStr = 'Querschnitt'
-                lsrZ = lsr.endPoint().z()
-                lslZ = lsl.endPoint().z()
+                lsrZ = lsra.endPoint().z()
+                lslZ = lsla.endPoint().z()
 
-                if lsrZ < (niveauHoehe - 3 * deltaHoehe) or lslZ < (niveauHoehe - 3 * deltaHoehe):
+                if lsrZ < (niveauHoehea - 3 * deltaHoehe) or lslZ < (niveauHoehea - 3 * deltaHoehe):
                     ueberlauf = True
                     querStr = 'Ueberlauf'
                 polygonL = QgsPolygon(lsp)
-                v = qmm / fmaxR
+
+                v = qmma / fmax
                 t += 10 / v
-                el = niveauHoehe + (v ** 2) / (2 * 9.81)
+                el = niveauHoehea + (v ** 2) / (2 * 9.81)
                 if i > 0 and v > 0:
-                    if typq == 'Rechteck':
-                        self.damm.insertData(polygonL, querStr, 0, fmaxR, 0, laenge_, i * 10, 0, ymaxR, typq, qmm, 0,
-                                             xvo, ki, umR, ueberlauf, v, niveauHoehe, el, t)
-                    elif typq == 'Dreieck':
-                        self.damm.insertData(polygonL, querStr, 0, fmaxD, 0, laenge_, i * 10, 0, ymaxD,
-                                             typq, qmm, 0, xvo, ki, umD, ueberlauf, v, niveauHoehe, el, t)
-                    elif typq == 'Trapez':
-                        self.damm.insertData(polygonL, querStr, 0, fmaxT, 0, laenge_, i * 10, 0, ymaxT,
-                                             typq, qmm, 0, xvo, ki, umT, ueberlauf, v, niveauHoehe, el, t)
-                    elif typq == 'Parabel':
-                        self.damm.insertData(polygonL, querStr, 0, fmaxP, 0, laenge_, i * 10, 0, ymaxP,
-                                             typq, qmm, 0, xvo, ki, umP, ueberlauf, v, niveauHoehe, el, t)
-                    else:
-                        self.damm.insertData(polygonL, querStr, 0, fmaxR, 0, laenge_, i * 10, 0, ymaxR,
-                                             typq, qmm, 0, xvo, ki, umR, ueberlauf, v, niveauHoehe, el, t)
+                    self.damm.insertData(polygonL, querStr, 0, fmax, 0, laengea, i * 10, 0, ymax, typqa, qmma, 0,
+                                         xvo, ki, um, ueberlauf, v, niveauHoehea, el, t)
                     min_p = 0
                     max_p = 0
-                    for p in lsx:
+                    for p in lsxa:
                         if min_p > p.m():
                             min_p = p.m()
                         if max_p < p.m():
                             max_p = p.m()
-                    for p in lsx:
+                    for p in lsxa:
                         if p.m() == min_p or p.m() == max_p and not ueberlauf:
-                            p.setZ(niveauHoehe)
-                        intens = abs((niveauHoehe - p.z()) * v)
+                            p.setZ(niveauHoehea)
+                        intens = abs((niveauHoehea - p.z()) * v)
                         if ueberlauf:
                             intens = intens * -1
-                        h = niveauHoehe - p.z()
+                        h = niveauHoehea - p.z()
                         self.intL.insertData(
-                            p, intens, v, h, i * 10, p.m(), niveauHoehe, el)
+                            p, intens, v, h, i * 10, p.m(), niveauHoehea, el)
         except Exception as X:
             print(X)
 
@@ -360,14 +368,6 @@ class Querschnitt(QgsTask):
 
         ymax = lae * umx
         return ymax, lae * ymax, umx
-
-    def interpolation(self, i, dmax, dm, um):
-        umx1 = um[i]
-        dm1 = dm[i]
-        umx2 = um[i - 1]
-        dm2 = dm[i - 1]
-        umx = umx2 + (umx1 - umx2) / (dm1 - dm2) * (dm1 - dmax)
-        return umx
 
     def d_ymax(self, ls, i, k, qmm, m):
         dh = self._gefaelle(ls, i)

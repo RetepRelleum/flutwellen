@@ -24,13 +24,14 @@
 
 from PyQt6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QTabWidget, QWidget, QLineEdit
 from PyQt6.QtWidgets import QLabel, QCheckBox, QDoubleSpinBox, QPushButton, QGroupBox, QRadioButton
-from PyQt6.QtWidgets import QProgressBar, QSpinBox, QSlider
+from PyQt6.QtWidgets import QProgressBar, QSpinBox, QSlider, QStyle
 from qgis.gui import QgsFileWidget
 from PyQt6.QtCore import Qt
 import os.path
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 from PyQt6.QtGui import QIcon
+from qgis.core import QgsProject
 
 
 class Mpl3DCanvas(FigureCanvas):
@@ -47,44 +48,57 @@ class Mpl3DCanvas(FigureCanvas):
 class FlutwellenDialog(QDialog):
     def __init__(self):
         super().__init__()
+        option_icon = self.style().standardIcon(QStyle.StandardPixmap.SP_BrowserReload)
+        settings_icon = QIcon.fromTheme("preferences-system", option_icon)
         icon_path = os.path.join(os.path.dirname(__file__), 'icon.svg')
         self.setWindowIcon(QIcon(icon_path))
         self.setWindowTitle("Flutwelle")
         self.tabWidget = QTabWidget()
         self.tabWidget.addTab(self.damm(), self.tr("Damm"))
-        # self.tabWidget.addTab(self.berechnen(), self.tr("Berechnen"))
         self.tabWidget.addTab(self.querschnitt(), self.tr("Querschnitt"))
+        self.tabWidget.addTab(self.optionen(), settings_icon, None)
         self.boxLayout = QVBoxLayout()
         self.boxLayout.addWidget(self.tabWidget)
         self.setLayout(self.boxLayout)
 
-    def damm(self):
+    def optionen(self):
         self.tab = QWidget()
         tab_layout = QVBoxLayout()
-
-        tab_layout.addWidget(QLabel(self.tr("Projekt Name")))
-        self.lineEditProjetName = QLineEdit('Projekt 1')
-        tab_layout.addWidget(self.lineEditProjetName)
         layoutH = QHBoxLayout()
         geo_tif_label = (
             '<html><head/><body><p>'
             '<a href="https://www.swisstopo.admin.ch/de/hoehenmodell-swissalti3d">'
             '<span style=" text-decoration: underline; color:  # 0000ff;">'
             'GeoTIF Direktory</span></a></p></body></html>')
-        layoutH.addWidget(QLabel(self.tr(geo_tif_label)))
+        tab_layout.addWidget(QLabel(self.tr(geo_tif_label)))
+
+        self.mQgsFileWidget = QgsFileWidget()
+        self.mQgsFileWidget.setDialogTitle(self.tr("Zielordner auswählen"))
+        self.mQgsFileWidget.setStorageMode(QgsFileWidget.GetDirectory)
+        tab_layout.addWidget(self.mQgsFileWidget)
+        tab_layout.addLayout(layoutH, 1)
+        self.tab.setLayout(tab_layout)
+        return self.tab
+
+    def damm(self):
+        self.tab = QWidget()
+        tab_layout = QVBoxLayout()
+        layoutH = QHBoxLayout()
+        tab_layout.addWidget(QLabel(self.tr("Projekt Name")))
+        self.lineEditProjetName = QLineEdit('Projekt 1')
+        tab_layout.addWidget(self.lineEditProjetName)
         self.checkBoxPerimeter = QCheckBox(self.tr("Perimeter Anzeigen"))
         layoutH.addWidget(self.checkBoxPerimeter)
+        self.mitSee = QCheckBox(self.tr('mit See'))
+        layoutH.addWidget(self.mitSee)
         tab_layout.addLayout(layoutH)
-        self.mQgsFileWidget = QgsFileWidget()
-        tab_layout.addWidget(self.mQgsFileWidget)
         layoutH1 = QHBoxLayout()
         layoutH1.addWidget(QLabel(self.tr("max Flusslänge")))
         self.spinBoxMaxFlusslaenge = QDoubleSpinBox(
             value=2.0, minimum=1, maximum=99)
         layoutH1.addWidget(self.spinBoxMaxFlusslaenge)
         layoutH1.addWidget(QLabel(self.tr("km")))
-        self.mitSee = QCheckBox('mitSee')
-        tab_layout.addWidget(self.mitSee)
+
         tab_layout.addLayout(layoutH1)
         self.pushButton = QPushButton(self.tr("Damm Zeichnen"))
         tab_layout.addWidget(self.pushButton)
@@ -147,14 +161,10 @@ class FlutwellenDialog(QDialog):
         layoutH5.addWidget(self.rBp)
         self.groupBox.setLayout(layoutH5)
         tab_layout.addWidget(self.groupBox)
-        layoutH6 = QHBoxLayout()
         self.progressBar = QProgressBar()
-        layoutH6.addWidget(self.progressBar)
-        self.pushButton_2 = QPushButton(self.tr("Querschnitt"))
-        layoutH6.addWidget(self.pushButton_2)
-        tab_layout.addLayout(layoutH6)
-        # self.tab_2.setLayout(tab_layout)
-        # return self.tab_2
+        tab_layout.addWidget(self.progressBar)
+        self.pushButton_2 = QPushButton(self.tr("Querschnitte Berechnen"))
+        tab_layout.addWidget(self.pushButton_2)
         self.tab.setLayout(tab_layout)
         return self.tab
 
@@ -190,18 +200,17 @@ class FlutwellenDialog(QDialog):
         tab_layout.addLayout(layoutH)
 
         layoutH1 = QHBoxLayout()
-        layoutH1.addWidget(QLabel(self.tr("Rand links und rechts")))
+        layoutH1.addWidget(QLabel(self.tr("Rand links, rechts")))
         self.la = QSpinBox(value=5, minimum=0, maximum=50)
         layoutH1.addWidget(self.la)
         layoutH1.addWidget(QLabel(self.tr("m")))
         tab_layout.addLayout(layoutH1)
 
-        layoutH2 = QHBoxLayout()
-        layoutH2.addWidget(QLabel(self.tr("Quote Brücke m ü. M.")))
+        layoutH1.addWidget(QLabel(self.tr("Quote Brücke m ü. M.")))
         self.q_bruecke = QSpinBox(value=0, minimum=0, maximum=10000)
-        layoutH2.addWidget(self.q_bruecke)
-        layoutH2.addWidget(QLabel(self.tr("m ü. M.")))
-        tab_layout.addLayout(layoutH2)
+        layoutH1.addWidget(self.q_bruecke)
+        layoutH1.addWidget(QLabel(self.tr("m ü. M.")))
+        tab_layout.addLayout(layoutH1)
         layoutH3 = QHBoxLayout()
         self.pushButton_3 = QPushButton(self.tr("3D Modell"))
         layoutH3.addWidget(self.pushButton_3, 1)

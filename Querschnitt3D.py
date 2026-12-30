@@ -50,6 +50,8 @@ class Querschnitt3D:
         p3, p4 = self.inten.getPlPr(laenge - 10)
         p5, p6 = self.inten.getPlPr(laenge - 20)
         lx = p1.distance(p2)
+        if lx == 0:
+            return
         dx_ = (p1.x() - p2.x()) / lx
         dy_ = (p1.y() - p2.y()) / lx
         px = QgsPoint(p1.x() + dx_ * la, p1.y() + dy_ * la, 0)
