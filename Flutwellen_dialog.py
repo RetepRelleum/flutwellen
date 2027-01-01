@@ -31,7 +31,6 @@ import os.path
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 from PyQt6.QtGui import QIcon
-from qgis.core import QgsProject
 
 
 class Mpl3DCanvas(FigureCanvas):
@@ -83,11 +82,13 @@ class FlutwellenDialog(QDialog):
     def damm(self):
         self.tab = QWidget()
         tab_layout = QVBoxLayout()
-        layoutH = QHBoxLayout()
-        tab_layout.addWidget(QLabel(self.tr("Projekt Name")))
-        self.lineEditProjetName = QLineEdit('Projekt 1')
-        tab_layout.addWidget(self.lineEditProjetName)
+        layoutHx = QHBoxLayout()
+        layoutHx.addWidget(QLabel(self.tr("Projekt Name")))
+        self.lineEditProjetName = QLineEdit(self.tr('Projekt 1'))
+        layoutHx.addWidget(self.lineEditProjetName)
+        tab_layout.addLayout(layoutHx)
         self.checkBoxPerimeter = QCheckBox(self.tr("Perimeter Anzeigen"))
+        layoutH = QHBoxLayout()
         layoutH.addWidget(self.checkBoxPerimeter)
         self.mitSee = QCheckBox(self.tr('mit See'))
         layoutH.addWidget(self.mitSee)
@@ -101,6 +102,8 @@ class FlutwellenDialog(QDialog):
 
         tab_layout.addLayout(layoutH1)
         self.pushButton = QPushButton(self.tr("Damm Zeichnen"))
+        self.pushButton.setToolTip(self.tr(
+            "Die Daten für die Höhe\nwird von swissALTI3D\nheruntergeladen dies kann\n dauern ;-)"))
         tab_layout.addWidget(self.pushButton)
         # self.tab.setLayout(tab_layout)
         # return self.tab
@@ -150,20 +153,26 @@ class FlutwellenDialog(QDialog):
         self.groupBox.setEnabled(False)
         layoutH5 = QHBoxLayout()
         self.rBs = QRadioButton(self.tr("St"), checked=True)
+        self.rBs.setToolTip(self.tr("Standard"))
         layoutH5.addWidget(self.rBs)
         self.rBt = QRadioButton(self.tr("Tr"))
+        self.rBt.setToolTip(self.tr("Trapez"))
         layoutH5.addWidget(self.rBt)
         self.rBr = QRadioButton(self.tr("Re"))
+        self.rBr.setToolTip(self.tr("Rechteck"))
         layoutH5.addWidget(self.rBr)
         self.rBd = QRadioButton(self.tr("Dr"))
+        self.rBd.setToolTip(self.tr("Dreieck"))
         layoutH5.addWidget(self.rBd)
         self.rBp = QRadioButton(self.tr("Pa"))
+        self.rBp.setToolTip(self.tr("Parabel"))
         layoutH5.addWidget(self.rBp)
         self.groupBox.setLayout(layoutH5)
         tab_layout.addWidget(self.groupBox)
         self.progressBar = QProgressBar()
         tab_layout.addWidget(self.progressBar)
         self.pushButton_2 = QPushButton(self.tr("Querschnitte Berechnen"))
+        self.pushButton_2.setToolTip(self.tr("Das Seevolumen und die Länge sind auszufüllen"))
         tab_layout.addWidget(self.pushButton_2)
         self.tab.setLayout(tab_layout)
         return self.tab

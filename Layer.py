@@ -42,9 +42,10 @@ import math
 from qgis.gui import QgsRubberBand
 from qgis.core import QgsWkbTypes
 from qgis.utils import iface
+from PyQt6.QtCore import QObject
 
 
-class Layer:
+class Layer(QObject):
     """
     Retrieve or create a project layer group.
 
@@ -58,6 +59,9 @@ class Layer:
         QgsLayerTreeGroup: The layer group object with the specified name.
     """
 
+    def __init__(self, parent=None):
+        super().__init__(parent)
+
     def getProjektGroup(self, projektGroup: QVariant.String):
         root = QgsProject.instance().layerTreeRoot()
         myOriginalGroup = root.findGroup(projektGroup)
@@ -70,13 +74,13 @@ class Layer:
 class DgmL(Layer):
     def __init__(self, projektGroup: QVariant.String):
 
-        gebiet = QgsProject.instance().mapLayersByName("Gebiet")
+        gebiet = QgsProject.instance().mapLayersByName(self.tr("Gebiet"))
         p = QgsProject.instance()
         if gebiet:
             p.removeMapLayer(gebiet[0].id())
 
         self.dgm = QgsVectorLayer(
-            "MultiPolygon?crs=epsg:2056", "Gebiet", "memory")
+            "MultiPolygon?crs=epsg:2056", self.tr("Gebiet"), "memory")
         self.dgm.updateFields()
         QgsProject.instance().addMapLayer(self.dgm, False)
         rndr = self.dgm.renderer()
@@ -149,50 +153,65 @@ class DammL(Layer):
         rb.setWidth(3)
         self.rb.append(rb)
 
-        self.damm = QgsProject.instance().mapLayersByName("Damm")
+        self.damm = QgsProject.instance().mapLayersByName(self.tr("Damm"))
         self.projektGroup = projektGroup
         if not self.damm:
             self.damm = QgsVectorLayer(
-                "MultiPolygonZ?crs=epsg:2056", "Damm", "memory")
+                "MultiPolygonZ?crs=epsg:2056", self.tr("Damm"), "memory")
             pr = self.damm.dataProvider()
-            pr.addAttributes([QgsField("type", QVariant.String)])
-            pr.addAttributes([QgsField("flaecheS", QVariant.Double)])
-            pr.addAttributes([QgsField("flaecheM", QVariant.Double)])
-            pr.addAttributes([QgsField("volumen", QVariant.Double)])
-            pr.addAttributes([QgsField("breite", QVariant.Double)])
-            pr.addAttributes([QgsField("laenge", QVariant.Double)])
-            pr.addAttributes([QgsField("breiteU", QVariant.Double)])
-            pr.addAttributes([QgsField("hoehe", QVariant.Double)])
-            pr.addAttributes([QgsField("type_b", QVariant.String)])
-            pr.addAttributes([QgsField("q", QVariant.Double)])
-            pr.addAttributes([QgsField("u", QVariant.Double)])
-            pr.addAttributes([QgsField("xvo", QVariant.Double)])
-            pr.addAttributes([QgsField("jkk", QVariant.Double)])
-            pr.addAttributes([QgsField("um", QVariant.Double)])
-            pr.addAttributes([QgsField("ueberlauf", QVariant.Bool)])
-            pr.addAttributes([QgsField("v", QVariant.Double)])
-            pr.addAttributes([QgsField("quote", QVariant.Double)])
-            pr.addAttributes([QgsField("energielinienhoehe", QVariant.Double)])
-            pr.addAttributes([QgsField("t", QVariant.String)])
+            pr.addAttributes([QgsField(self.tr("type"), QVariant.String)])
+            pr.addAttributes([QgsField(self.tr("flaecheS"), QVariant.Double)])
+            pr.addAttributes([QgsField(self.tr("flaecheM"), QVariant.Double)])
+            pr.addAttributes([QgsField(self.tr("volumen"), QVariant.Double)])
+            pr.addAttributes([QgsField(self.tr("breite"), QVariant.Double)])
+            pr.addAttributes([QgsField(self.tr("laenge"), QVariant.Double)])
+            pr.addAttributes([QgsField(self.tr("breiteU"), QVariant.Double)])
+            pr.addAttributes([QgsField(self.tr("hoehe"), QVariant.Double)])
+            pr.addAttributes([QgsField(self.tr("type_b"), QVariant.String)])
+            pr.addAttributes([QgsField(self.tr("q"), QVariant.Double)])
+            pr.addAttributes([QgsField(self.tr("u"), QVariant.Double)])
+            pr.addAttributes([QgsField(self.tr("xvo"), QVariant.Double)])
+            pr.addAttributes([QgsField(self.tr("jkk"), QVariant.Double)])
+            pr.addAttributes([QgsField(self.tr("um"), QVariant.Double)])
+            pr.addAttributes([QgsField(self.tr("ueberlauf"), QVariant.Bool)])
+            pr.addAttributes([QgsField(self.tr("v"), QVariant.Double)])
+            pr.addAttributes([QgsField(self.tr("quote"), QVariant.Double)])
+            pr.addAttributes(
+                [QgsField(self.tr("energielinienhoehe"), QVariant.Double)])
+            pr.addAttributes([QgsField(self.tr("t"), QVariant.String)])
 
             self.damm.updateFields()
-            colors = ["#4778E2", "#57565C", "#4bebe3",
-                      "#f80707", "#0580f3", "#6c05f3"]
-            unique_values = ['Damm', 'Profil Damm', 'See',
-                             'Bresche', 'Querschnitt', 'Ueberlauf']
-            n = len(unique_values)
-            square = [QgsFillSymbol.createSimple({'color': colors[i],
-                                                  "outline_width": "1",
-                                                  "outline_color": colors[i], }) for i in range(n)]
-            list = [QgsRendererCategory(
-                unique_values[i], square[i].clone(), unique_values[i], True) for i in range(n)]
-            renderer = QgsCategorizedSymbolRenderer("type", list)
+            categories_config = [
+                (self.tr("Damm"), "#4778E2"),
+                (self.tr("Profil Damm"), "#57565C"),
+                (self.tr("See"), "#4bebe3"),
+                (self.tr("Bresche"), "#f80707"),
+                (self.tr("Querschnitt"), "#0580f3"),
+                (self.tr("Ueberlauf"), "#6c05f3"),
+            ]
+
+            categories = []
+            for value, color in categories_config:
+                symbol = QgsFillSymbol.createSimple({
+                    "color": color,
+                    "outline_width": "1",
+                    "outline_color": color,
+                })
+                # 0.0 = komplett unsichtbar, 1.0 = voll deckend
+                symbol.setOpacity(0.6)
+                categories.append(QgsRendererCategory(
+                    value, symbol, value, True))
+
+            renderer = QgsCategorizedSymbolRenderer(
+                self.tr("type"), categories)
             self.damm.setRenderer(renderer)
+            self.damm.triggerRepaint()
             QgsProject.instance().addMapLayer(self.damm, False)
             self.getProjektGroup(projektGroup).addLayer(self.damm)
             self.damm.setLabelsEnabled(True)
             settings = QgsPalLayerSettings()
-            settings.fieldName = 'laenge'  # Feldname, das beschriftet wird
+            # Feldname, das beschriftet wird
+            settings.fieldName = self.tr('laenge')
             format = QgsTextFormat()
 #      format.setFont(QFont("Arial", 10))
             format.setColor(QColor("black"))
@@ -207,34 +226,29 @@ class DammL(Layer):
         for rub in self.rb:
             canvas.scene().removeItem(rub)
 
-
-
-
     def getData(self, pos):
-        expression = f'"laenge"={pos}'
+        expression = self.tr('"laenge"={}').format(pos)
         request = QgsFeatureRequest().setFilterExpression(expression)
         for fi in self.damm.getFeatures(request):
             p = fi.geometry().vertexAt(0)
-            ret = f'{self.projektGroup}\n\n'
-            ret += f'Koordinaten \t{round(p.x(), 0)} / {round(p.y(), 0)}\n'
-            ret += f'Schnitt bei \t{self.sep(int(fi['laenge']))} m\n'
-            ret += f'v \t\t{round(fi['v'], 2)} m/s\n'
-            ret += f'q \t\t{round(fi['q'], 2)} m3/s\n'
-            ret += f't \t\t{fi['t']}\n'
-            ret += f'Form \t\t{fi['type_b']} \n'
-            ret += f'ymax \t\t{round(fi['hoehe'], 2)} m\n'
-            ret += f'X/(Vo)^1/3 \t{round(fi['xvo'], 2)} \n'
-            ret += f'JK^2 \t\t{round(fi['jkk'], 2)} \n'
-            ret += f'Umax \t\t{round(fi['um'], 2)} \n'
-            if fi['type'] == 'Ueberlauf':
-                ret += 'Überlauf'
+            ret = f'<b>{self.projektGroup}</b><pre>\n\n'
+            ret += self.tr('Koordinaten \t{} / {}\n').format(int(p.x()), int(p.y()))
+            ret += self.tr('Schnitt bei \t{} m\n').format(self.sep(int(fi[self.tr('laenge')])))
+            ret += self.tr('v \t\t{} m/s\n').format(round(fi[self.tr('v')], 2))
+            ret += self.tr('q \t\t{} m3/s\n').format(round(fi[self.tr('q')], 2))
+            ret += self.tr('t \t\t{}\n').format(fi[self.tr('t')])
+            ret += self.tr('Form \t\t{} \n').format(fi[self.tr('type_b')])
+            ret += self.tr('ymax \t\t{} m\n').format(round(fi[self.tr('hoehe')], 2))
+            if fi[self.tr('type')] == self.tr('Ueberlauf'):
+                ret += self.tr('Überlauf')
             break
+        ret += '</pre>'
         return ret
 
     def markPos(self, pos):
         for lxx in range(0, 3):
             self.rb[lxx].reset(QgsWkbTypes.PointGeometry)
-            expression = f'"laenge"={(pos-lxx)*10}'
+            expression = self.tr('"laenge"={}').format((pos-lxx)*10)
             request = QgsFeatureRequest().setFilterExpression(expression)
             for fi in self.damm.getFeatures(request):
                 px = fi.geometry().vertexAt(0)
@@ -272,7 +286,7 @@ class DammL(Layer):
                    ):
 
         for __f in self.damm.getFeatures():
-            if __f['type'] == type and type != 'Querschnitt' and type != 'Ueberlauf':
+            if __f[self.tr('type')] == type and type != self.tr('Querschnitt') and type != self.tr('Ueberlauf'):
                 self.damm.dataProvider().deleteFeatures([__f.id()])
 
         feature = QgsFeature()
@@ -295,13 +309,13 @@ class DammL(Layer):
     def updateDlg(self, dlg):
         features = self.damm.getFeatures()
         for f in features:
-            if f['type'] == 'Damm':
-                dlg.spBb.setValue(float(f['breite']))
-                dlg.spBh.setValue(float(f['hoehe']))
-                dlg.spBbu.setValue(float(f['breiteU']))
-            if f['type'] == 'See':
-                dlg.spBl.setValue(float(f['laenge']))
-                dlg.sBv.setValue(float(f['volumen']))
+            if f[self.tr('type')] == self.tr('Damm'):
+                dlg.spBb.setValue(float(f[self.tr('breite')]))
+                dlg.spBh.setValue(float(f[self.tr('hoehe')]))
+                dlg.spBbu.setValue(float(f[self.tr('breiteU')]))
+            if f[self.tr('type')] == self.tr('See'):
+                dlg.spBl.setValue(float(f[self.tr('laenge')]))
+                dlg.sBv.setValue(float(f[self.tr('volumen')]))
 
     def __u(self, laen, v, qb, f):
         u = 1
@@ -344,8 +358,8 @@ class DammL(Layer):
         qb = 0.93 * 2 * h * (h ** (3 / 2)) + 0.72 * (h ** (5 / 2))
         f = h * h * 3
         qb_, u = self.__u(lx, v, qb, f)
-        self.insertData(pol, 'Bresche', 0, f, 0, 4 * h,
-                        0, 2 * h, h, 'Standart', qb_, u)
+        self.insertData(pol, self.tr('Bresche'), 0, f, 0, 4 * h,
+                        0, 2 * h, h, self.tr('Standard'), qb_, u)
         return qb_, f
 
     def r_b(self, p: QgsPoint, h: float, b: float, lx: float, v: float) -> tuple[float, float]:
@@ -367,8 +381,8 @@ class DammL(Layer):
         qb = 0.93 * b * (h ** (3 / 2))
         f = h * b
         qb_, u = self.__u(lx, v, qb, f)
-        self.insertData(pol, 'Bresche', 0, f, 0, b,
-                        0, b, h, 'Rechteck', qb_, u)
+        self.insertData(pol, self.tr('Bresche'), 0, f, 0, b,
+                        0, b, h, self.tr('Rechteck'), qb_, u)
         return qb_, f
 
     def d_b(self, p: QgsPoint, h: float, b: float, lx: float, v: float) -> tuple[float, float]:
@@ -385,7 +399,8 @@ class DammL(Layer):
         qb = 0.72 * (b / 2) / h * (h ** (5 / 2))
         f = h * b / 2
         qb_, u = self.__u(lx, v, qb, f)
-        self.insertData(pol, 'Bresche', 0, f, 0, b, 0, 0, h, 'Dreieck', qb_, u)
+        self.insertData(pol, self.tr('Bresche'), 0, f, 0, b,
+                        0, 0, h, self.tr('Dreieck'), qb_, u)
         return qb_, f
 
     def t_b(self, p: QgsPoint, h: float, b: float, bu: float, lx: float, v: float) -> tuple[float, float]:
@@ -410,7 +425,8 @@ class DammL(Layer):
             ((b - bu) / 2) / h * (h ** (5 / 2))
         f = h * bu + h * (b - bu) / 2
         qb_, u = self.__u(lx, v, qb, f)
-        self.insertData(pol, 'Bresche', 0, f, 0, b, 0, bu, h, 'Trapez', qb_, u)
+        self.insertData(pol, self.tr('Bresche'), 0, f, 0, b,
+                        0, bu, h, self.tr('Trapez'), qb_, u)
         return qb_, f
 
     def p_b(self, px: QgsPoint, h: float, b: float, lx: float, v: float) -> tuple[float, float]:
@@ -428,7 +444,8 @@ class DammL(Layer):
         qb = 0.58 * b * h ** (3 / 2)
         f = 2 / 3 * b * h
         qb_, u = self.__u(lx, v, qb, f)
-        self.insertData(pol, 'Bresche', 0, f, 0, b, 0, 0, h, 'Parabel', qb_, u)
+        self.insertData(pol, self.tr('Bresche'), 0, f, 0, b,
+                        0, 0, h, self.tr('Parabel'), qb_, u)
         return qb_, f
 
     def circle_geometry(self, pt, ls: QgsLineString, r, a):
@@ -445,12 +462,12 @@ class DammL(Layer):
 
 class FlussL(Layer):
     def __init__(self, projektGroup: QVariant.String):
-        self.fluss = QgsProject.instance().mapLayersByName("Fluss")
+        self.fluss = QgsProject.instance().mapLayersByName(self.tr("Fluss"))
         if not self.fluss:
             self.fluss = QgsVectorLayer(
-                "LineStringZM?crs=epsg:2056", "Fluss", "memory")
+                "LineStringZM?crs=epsg:2056", self.tr("Fluss"), "memory")
             pr = self.fluss.dataProvider()
-            pr.addAttributes([QgsField("type", QVariant.String)])
+            pr.addAttributes([QgsField(self.tr("type"), QVariant.String)])
             self.fluss.updateFields()
             self.fluss.startEditing()
             self.fluss.renderer().symbol().setColor(QColor("blue"))
@@ -463,14 +480,14 @@ class FlussL(Layer):
     def insertData(self, ls: QgsLineString):
         feature = QgsFeature()
         feature.setGeometry(ls)
-        feature.setAttributes(["Fluss",])
+        feature.setAttributes([self.tr("Fluss"),])
         self.fluss.addFeatures([feature])
         self.fluss.commitChanges()
 
     def getFluss(self) -> QgsLineString | None:
         features = self.fluss.getFeatures()
         for f in features:
-            if f['type'] == 'Fluss':
+            if f[self.tr('type')] == self.tr('Fluss'):
                 qlins = f.geometry().constGet()
                 return qlins.clone()
         return None
@@ -479,7 +496,7 @@ class FlussL(Layer):
         features = self.fluss.getFeatures()
         i = 0
         for f in features:
-            if f['type'] == 'Fluss':
+            if f[self.tr('type')] == self.tr('Fluss'):
                 for qlin in f.geometry().constGet():
                     if i == index:
                         return QgsPoint(qlin.x(), qlin.y(), qlin.z(), 0)
@@ -489,52 +506,57 @@ class FlussL(Layer):
 
 class IntL(Layer):
     def __init__(self, projektGroup: QVariant.String):
-        self.intensitaet = QgsProject.instance().mapLayersByName("Intensitaet")
+        self.intensitaet = QgsProject.instance().mapLayersByName(self.tr("Intensitaet"))
         if not self.intensitaet:
             self.intensitaet = QgsVectorLayer(
-                "PointZM?crs=epsg:2056", "Intensitaet", "memory")
+                "PointZM?crs=epsg:2056", self.tr("Intensitaet"), "memory")
             pr = self.intensitaet.dataProvider()
-            pr.addAttributes([QgsField("Intensitaet", QVariant.Double)])
-            pr.addAttributes([QgsField("v", QVariant.Double)])
-            pr.addAttributes([QgsField("h", QVariant.Double)])
-            pr.addAttributes([QgsField("type", QVariant.Double)])
-            pr.addAttributes([QgsField("pos", QVariant.Double)])
-            pr.addAttributes([QgsField("quote", QVariant.Double)])
-            pr.addAttributes([QgsField("energielinienhoehe", QVariant.Double)])
+            pr.addAttributes(
+                [QgsField(self.tr("Intensitaet"), QVariant.Double)])
+            pr.addAttributes([QgsField(self.tr("v"), QVariant.Double)])
+            pr.addAttributes([QgsField(self.tr("h"), QVariant.Double)])
+            pr.addAttributes([QgsField(self.tr("type"), QVariant.Double)])
+            pr.addAttributes([QgsField(self.tr("pos"), QVariant.Double)])
+            pr.addAttributes([QgsField(self.tr("quote"), QVariant.Double)])
+            pr.addAttributes(
+                [QgsField(self.tr("energielinienhoehe"), QVariant.Double)])
             self.intensitaet.updateFields()
             QgsProject.instance().addMapLayer(self.intensitaet, False)
             self.getProjektGroup(projektGroup).addLayer(self.intensitaet)
 
-            field = 'Intensitaet'
+            field = self.tr('Intensitaet')
 
             # 1. Symbole für die Klassen erstellen
-            symbol1 = QgsSymbol.defaultSymbol(self.intensitaet.geometryType())
-            symbol1.setColor(QColor("#2bff00"))  # Startfarbe
-            symbol1.symbolLayer(0).setStrokeColor(QColor("#2bff00"))
-            symbol2 = QgsSymbol.defaultSymbol(self.intensitaet.geometryType())
-            symbol2.setColor(QColor("#a6ff00"))  # Startfarbe
-            symbol2.symbolLayer(0).setStrokeColor(QColor("#a6ff00"))
-            symbol3 = QgsSymbol.defaultSymbol(self.intensitaet.geometryType())
-            symbol3.setColor(QColor("#fbff00"))  # Startfarbe
-            symbol3.symbolLayer(0).setStrokeColor(QColor("#fbff00"))
-            symbol4 = QgsSymbol.defaultSymbol(self.intensitaet.geometryType())
-            symbol4.setColor(QColor("#ff6600"))  # Startfarbe
-            symbol4.symbolLayer(0).setStrokeColor(QColor("#ff6600"))
+            klassen = [
+                (0.0, 0.5, "#2bff00", self.tr("gering 0.0 - 0.5")),
+                (0.5, 1.0, "#a6ff00", self.tr("mässig 0.5 - 1.0")),
+                (1.0, 2.0, "#fbff00", self.tr("mittel 1.0 - 2.0")),
+                (2.0, 1000.0, "#ff6600", self.tr("hoch   2.0 - ...")),
+            ]
 
-            # 2. Klassenbereiche (Ranges) definieren
-            # QgsRendererRange(untere_grenze, obere_grenze, symbol, label)
-            range1 = QgsRendererRange(0, 0.5, symbol1, 'gering 0.0 - 0.5')
-            range2 = QgsRendererRange(0.5, 1, symbol2, 'mässig 0.5 - 1.0')
-            range3 = QgsRendererRange(1, 2, symbol3, 'mittel 1.0 - 2.0')
-            range4 = QgsRendererRange(2, 1000, symbol4, 'hoch   2.0 - ...')
-            renderer = QgsGraduatedSymbolRenderer(
-                field, [range1, range2, range3, range4])
+            # 2. Symbole und Ranges dynamisch erzeugen
+            ranges = []
+            geom_type = self.intensitaet.geometryType()
+
+            for min_val, max_val, hex_color, label in klassen:
+                symbol = QgsSymbol.defaultSymbol(geom_type)
+                farbe = QColor(hex_color)
+                symbol.setColor(farbe)
+                if symbol.symbolLayerCount() > 0:
+                    symbol.symbolLayer(0).setStrokeColor(farbe)
+                ranges.append(QgsRendererRange(
+                    min_val, max_val, symbol, label))
+
+            # 3. Renderer zuweisen und Layer neu zeichnen
+            renderer = QgsGraduatedSymbolRenderer(field, ranges)
             self.intensitaet.setRenderer(renderer)
+            self.intensitaet.setOpacity(0.7)
+            self.intensitaet.triggerRepaint()
         else:
             self.intensitaet = self.intensitaet[0]
 
     def getPlPr(self, pos):
-        expression = f'"type"={pos}'
+        expression = self.tr('"type"={}').format(pos)
         request = QgsFeatureRequest().setFilterExpression(expression)
         quote = 0
         energielinienhoehe = 0
@@ -547,8 +569,8 @@ class IntL(Layer):
                 p1 = geom.clone()
             if p2.m() > geom.m():
                 p2 = geom.clone()
-                quote = fi['quote']
-                energielinienhoehe = fi['energielinienhoehe']
+                quote = fi[self.tr('quote')]
+                energielinienhoehe = fi[self.tr('energielinienhoehe')]
 
         p1.setZ(quote)
         p2.setZ(quote)

@@ -121,7 +121,7 @@ class Querschnitt(QgsTask):
     )
 
     def __init__(self, dlg):
-        description = 'Flutwellenberechnung 2'
+        description = self.tr('Flutwellenberechnung 2')
         super().__init__(description, QgsTask.Flag.CanCancel)
         self.dlg = dlg
         self.raster = Raster(self.dlg.mQgsFileWidget.filePath())
@@ -144,7 +144,7 @@ class Querschnitt(QgsTask):
         try:
             self.damm.damm.startEditing()
             request = QgsFeatureRequest().setFilterExpression(
-                "type = 'Querschnitt' or type = 'Ueberlauf'")
+                self.tr("type = 'Querschnitt' or type = 'Ueberlauf'"))
             for f in self.damm.damm.getFeatures(request):
                 self.damm.damm.deleteFeature(f.id())
             self.damm.damm.commitChanges()
@@ -229,10 +229,10 @@ class Querschnitt(QgsTask):
                     #  Neuer ********************
                     wassertiefe = niveauHoehe - hmin
                     profile = {
-                        'Rechteck': (ymaxR, fmaxR, umR),
-                        'Dreieck':  (ymaxD, fmaxD, umD),
-                        'Trapez':   (ymaxT, fmaxT, umT),
-                        'Parabel':  (ymaxP, fmaxP, umP),
+                        self.tr('Rechteck'): (ymaxR, fmaxR, umR),
+                        self.tr('Dreieck'):  (ymaxD, fmaxD, umD),
+                        self.tr('Trapez'):   (ymaxT, fmaxT, umT),
+                        self.tr('Parabel'):  (ymaxP, fmaxP, umP),
                     }
 
                     bester_fehler = float('inf')
@@ -249,19 +249,19 @@ class Querschnitt(QgsTask):
                         lsra = lsr.clone()
                         lsxa = lsx.clone()
                         typqa = typq
-                        if typq == "Rechteck":
+                        if typq == self.tr("Rechteck"):
                             ymax = ymaxR
                             fmax = fmaxR
                             um = umR
-                        elif typq == "Dreieck":
+                        elif typq == self.tr("Dreieck"):
                             ymax = ymaxD
                             fmax = fmaxD
                             um = umD
-                        elif typq == "Trapez":
+                        elif typq == self.tr("Trapez"):
                             ymax = ymaxT
                             fmax = fmaxT
                             um = umT
-                        elif typq == "Parabel":
+                        elif typq == self.tr("Parabel"):
                             ymax = ymaxP
                             fmax = fmaxP
                             um = umP
@@ -276,13 +276,13 @@ class Querschnitt(QgsTask):
                     lsp.addVertex(p)
                 for p in lsla.reversed():
                     lsp.addVertex(p)
-                querStr = 'Querschnitt'
+                querStr = self.tr('Querschnitt')
                 lsrZ = lsra.endPoint().z()
                 lslZ = lsla.endPoint().z()
 
                 if lsrZ < (niveauHoehea - 3 * deltaHoehe) or lslZ < (niveauHoehea - 3 * deltaHoehe):
                     ueberlauf = True
-                    querStr = 'Ueberlauf'
+                    querStr = self.tr('Ueberlauf')
                 polygonL = QgsPolygon(lsp)
 
                 v = qmma / fmax
@@ -323,12 +323,10 @@ class Querschnitt(QgsTask):
         return point0l_
 
     def _gefaelle(self, ls, i, distanz=40.0, min_dh=0.001):
-        """Gemeinsame Basismethode zur Berechnung des Sohlgefälles."""
         dh = (ls.pointN(i - 2).z() - ls.pointN(i + 2).z()) / distanz
         return max(dh, min_dh)
 
     def log_interpolation(self, x, x_list, y_list):
-        """Logarithmische Interpolation (Log-Log) passend zur Diagrammskalierung."""
         for idx in range(1, len(x_list)):
             if x <= x_list[idx]:
                 log_x0 = math.log10(x_list[idx - 1])
@@ -509,7 +507,7 @@ class Querschnitt(QgsTask):
 
     def qmax_div_qb(self, x: float, vo: float, j: float, k: float) -> tuple[float, float, float]:
         if vo <= 0:
-            raise ValueError("Stauvolumen 'vo' muss grösser als 0 sein.")
+            raise ValueError(self.tr("Stauvolumen 'vo' muss grösser als 0 sein."))
 
         jkk = abs(j) * (k ** 2)
         xvo = x / (vo ** (1.0 / 3.0))

@@ -38,9 +38,10 @@ import qgis.utils
 from qgis.gui import QgsVertexMarker
 from qgis.PyQt.QtGui import QColor
 from .Flutwellen_dialog import Mpl3DCanvas
+from PyQt6.QtCore import QObject
 
 
-class Querschnitt3D:
+class Querschnitt3D(QObject):
     def __init__(self, laenge, la, qb, path, projekt, mpl3DCanvas: Mpl3DCanvas):
         laenge = round(laenge / 10) * 10
         self.raster = Raster(path)
@@ -127,11 +128,11 @@ class Querschnitt3D:
     #    plt.style.use('_mpl-gallery')
         mpl3DCanvas.axes.cla()
         mpl3DCanvas.axes.plot_surface(Y, X, Z, alpha=0.5, color='limegreen',
-                                      label='Gelaende', linewidth=0.5, edgecolor='gray')
+                                      label=self.tr('Gelaende'), linewidth=0.5, edgecolor='gray')
         mpl3DCanvas.axes.plot_surface(Y, X, Z1, alpha=0.5, color='blue',
-                                      label='Quote Abfluss', linewidth=0.25, edgecolor='black')
+                                      label=self.tr('Quote Abfluss'), linewidth=0.25, edgecolor='black')
         mpl3DCanvas.axes.plot_surface(Y, X, Z2, alpha=0.2, color='red',
-                                      label='Energielinienhoehe', linewidth=0.25, edgecolor='black')
+                                      label=self.tr('Energielinienhöhe'), linewidth=0.25, edgecolor='black')
         x = [0, 10, 20]
         xb = [20, 10, 0, 0, 10, 20, 20]
         y = [p1.z(), p3.z(), p5.z()]
@@ -139,39 +140,39 @@ class Querschnitt3D:
         y2 = [qb - 0.4, qb - 0.4, qb - 0.4, qb, qb, qb, qb - 0.4]
 
         mpl3DCanvas.axes.plot(x, y, zs=-llx / 100 * 5, zdir='x',
-                              label='Quote Abfluss', color='blue')
+                              label=self.tr('Quote Abfluss'), color='blue')
         mpl3DCanvas.axes.plot(x, y, zs=llx + llx / 100 * 5, zdir='x',
-                              label='Quote Abfluss)', color='blue')
+                              label=self.tr('Quote Abfluss)'), color='blue')
         mpl3DCanvas.axes.plot(x, y1, zs=-llx / 100 * 5, zdir='x',
-                              label='Energielinienhoehe', color='red')
+                              label=self.tr('Energielinienhöhe'), color='red')
         mpl3DCanvas.axes.plot(x, y1, zs=llx + llx / 100 * 5, zdir='x',
-                              label='Energielinienhoehe', color='red')
+                              label=self.tr('Energielinienhöhe'), color='red')
         mpl3DCanvas.axes.plot(x3, y3, zs=-llx / 100 * 5, zdir='x',
-                              label='Gelaende', color='limegreen')
+                              label=self.tr('Gelaende'), color='limegreen')
         mpl3DCanvas.axes.plot(x3, y3, zs=llx + llx / 100 * 5, zdir='x',
-                              label='Gelaende', color='limegreen')
+                              label=self.tr('Gelaende'), color='limegreen')
         if qb > 0:
-            mpl3DCanvas.axes.text(llx, 0, qb, 'Brücke', size=12, color='black',
+            mpl3DCanvas.axes.text(llx, 0, qb, self.tr('Brücke'), size=12, color='black',
                                   ha='right', va='center_baseline')
             mpl3DCanvas.axes.plot(xb, y2, zs=-llx / 100.0 * 5.0, zdir='x',
-                                  label='Bruecke', color='gray')
+                                  label=self.tr('Brücke'), color='gray')
             mpl3DCanvas.axes.plot(xb, y2, zs=llx + llx / 100.0 * 5.0, zdir='x',
-                                  label='Bruecke', color='gray')
+                                  label=self.tr('Brücke'), color='gray')
             mpl3DCanvas.axes.plot_surface(Y, X, Z3, alpha=0.4, color='gray',
-                                          label='Bruecke', linewidth=0.25, edgecolor='black')
+                                          label=self.tr('Brücke'), linewidth=0.25, edgecolor='black')
             mpl3DCanvas.axes.plot_surface(Y, X, Z4, alpha=0.4, color='gray',
-                                          label='Bruecke', linewidth=0.25, edgecolor='black')
-        mpl3DCanvas.axes.text(llx, 0, p1.z(), 'Quote Abfluss',
+                                          label=self.tr('Brücke'), linewidth=0.25, edgecolor='black')
+        mpl3DCanvas.axes.text(llx, 0, p1.z(), self.tr('Quote Abfluss'),
                               size=12, color='blue', ha='right', va='center')
-        mpl3DCanvas.axes.text(llx, 0, p1.m(), 'Energielinienhöhe',
+        mpl3DCanvas.axes.text(llx, 0, p1.m(), self.tr('Energielinienhöhe'),
                               size=12, color='red', ha='right', va='bottom')
-        mpl3DCanvas.axes.text(llx, 0, np.nanmin(Z), 'Flussbett',
+        mpl3DCanvas.axes.text(llx, 0, np.nanmin(Z), self.tr('Flussbett'),
                               size=12, color='green', ha='right', va='top')
-        mpl3DCanvas.axes.text(llx / 2, llx, np.nanmax(Z), 'erstell mit Qgis Plugin Flutwelle gemäss CTGREF',
+        mpl3DCanvas.axes.text(llx / 2, llx, np.nanmax(Z), self.tr('erstell mit Qgis Plugin Flutwelle gemäss CTGREF'),
                               size=7, color='grey', ha='center', va='center_baseline')
-        mpl3DCanvas.axes.set_xlabel('m')
-        mpl3DCanvas.axes.set_ylabel('m')
-        mpl3DCanvas.axes.set_zlabel('mü.M.')
+        mpl3DCanvas.axes.set_xlabel(self.tr('m'))
+        mpl3DCanvas.axes.set_ylabel(self.tr('m'))
+        mpl3DCanvas.axes.set_zlabel(self.tr('mü.M.'))
 
         mpl3DCanvas.axes.set_xlim(
             int(-llx / 100.0 * 5.0), int(llx + llx / 100.0 * 5.0))

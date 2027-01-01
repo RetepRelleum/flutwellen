@@ -36,14 +36,15 @@ from qgis.core import QgsProject, QgsRasterLayer, QgsPoint, QgsPointXY, QgsColor
 from qgis.core import QgsSingleBandPseudoColorRenderer
 import glob
 from .RasterDownload import RasterDownloader
+from PyQt6.QtCore import QObject
 
 
-class Raster:
+class Raster(QObject):
     def __init__(self, path):
         root = QgsProject.instance().layerTreeRoot()
-        self.rg = root.findGroup("Raster")
+        self.rg = root.findGroup(self.tr("Raster"))
         if not self.rg:
-            self.rg = root.insertGroup(0, "Raster")
+            self.rg = root.insertGroup(0, self.tr("Raster"))
         self.tiffPath = path
         self.r_layer = QgsRasterLayer()
         self.rg.setItemVisibilityChecked(True)

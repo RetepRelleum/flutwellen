@@ -55,15 +55,15 @@ class DammZeichnen(QgsMapTool):
         self.is_crun = True
         root = QgsProject.instance().layerTreeRoot()
         for group in [child for child in root.children() if child.nodeType() == 0]:
-            if group.name() == 'Raster':
+            if group.name() == self.tr('Raster'):
                 root.removeChildNode(group)
         self.raster = Raster(self.dlg.mQgsFileWidget.filePath())
         self.mupe = Mupe(self.raster)
-        damm_layer = QgsProject.instance().mapLayersByName("Damm")
-        fluss_layer = QgsProject.instance().mapLayersByName("Fluss")
-        see_layer = QgsProject.instance().mapLayersByName("See")
-        int_layer = QgsProject.instance().mapLayersByName("Intensitaet")
-        gebiet = QgsProject.instance().mapLayersByName("Gebiet")
+        damm_layer = QgsProject.instance().mapLayersByName(self.tr("Damm"))
+        fluss_layer = QgsProject.instance().mapLayersByName(self.tr("Fluss"))
+        see_layer = QgsProject.instance().mapLayersByName(self.tr("See"))
+        int_layer = QgsProject.instance().mapLayersByName(self.tr("Intensitaet"))
+        gebiet = QgsProject.instance().mapLayersByName(self.tr("Gebiet"))
         p = QgsProject.instance()
         if damm_layer:
             p.removeMapLayer(damm_layer[0].id())

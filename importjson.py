@@ -23,7 +23,6 @@ class ImportJson:
         else:
             felder = QgsFields()
             felder.append(QgsField("arc_id", QMetaType.Type.Int))
-
             writer = QgsVectorFileWriter.create(
                 self.dbPath,
                 felder,

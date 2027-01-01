@@ -41,9 +41,10 @@ from .Layer import DammL, FlussL
 from .Querschnitt_Zeichnen import Querschnitt
 from .Querschnitt3D import Querschnitt3D
 from .Dgm import Dgm
+from pathlib import Path
 
 
-class Flutwelle:
+class Flutwelle():
     """QGIS Plugin Implementation."""
     FILEPATH = 'flutwellen/tiffPath'
 
@@ -64,7 +65,7 @@ class Flutwelle:
         locale_path = os.path.join(
             self.plugin_dir,
             'i18n',
-            'Flutwelle_{}.qm'.format(locale))
+            'flutwellen_{}.qm'.format(locale))
 
         if os.path.exists(locale_path):
             self.translator = QTranslator()
@@ -73,13 +74,12 @@ class Flutwelle:
 
         # Declare instance attributes
         self.actions = []
-        self.menu = self.tr(u'&Flutwelle')
+        self.menu = u'&Flutwelle'
 
         # Check if plugin was started the first time in current QGIS session
         # Must be set in initGui() to survive plugin reloads
         self.first_start = None
 
-    # noinspection PyMethodMayBeStatic
     def tr(self, message):
         """Get the translation for a string using Qt translation API.
 
@@ -168,7 +168,7 @@ class Flutwelle:
 
         self.add_action(
             icon_path,
-            text=self.tr(u'Flutwelle'),
+            text=u'Flutwelle',
             callback=self.run,
             parent=self.iface.mainWindow())
 
@@ -179,7 +179,7 @@ class Flutwelle:
         """Removes the plugin menu item and icon from QGIS GUI."""
         for action in self.actions:
             self.iface.removePluginMenu(
-                self.tr(u'&Flutwelle'),
+                u'&Flutwelle',
                 action)
             self.iface.removeToolBarIcon(action)
 
@@ -198,6 +198,12 @@ class Flutwelle:
         self.dlg.tabWidget.setCurrentIndex(1)
 
     def fileChanged(self, path):
+        if path == '':
+            s = QgsSettings()
+            project_path = QgsProject.instance().homePath()
+            path = project_path if project_path else os.path.expanduser("~")
+        file_path = Path(path)
+        file_path.parent.mkdir(parents=True, exist_ok=True)
         self.dlg.pushButton.setEnabled(True)
         s = QgsSettings()
         self.fp = path
@@ -244,9 +250,10 @@ class Flutwelle:
     def printQ(self):
         file_path, selected_filter = QFileDialog.getSaveFileName(
             self.dlg,
-            "Layout speichern unter",                  # Dialog-Titel
-            "layout_export.png",                       # Standard-Dateiname
-            "PNG Bilder (*.png);;JPEG Bilder (*.jpg)"  # Dateifilter
+            self.tr("Layout speichern unter"),                  # Dialog-Titel
+            # Standard-Dateiname
+            self.tr("layout_export.png"),
+            self.tr("PNG Bilder (*.png);;JPEG Bilder (*.jpg)")  # Dateifilter
         )
 
         # 2. Abbrechen abfangen (falls Nutzer auf 'Abbrechen' klickt, ist file_path leer)
@@ -259,7 +266,7 @@ class Flutwelle:
         if self.dlg.checkBoxPerimeter.isChecked():
             Dgm(self.dlg.mQgsFileWidget.filePath(), self.iface)
         else:
-            gebiet = QgsProject.instance().mapLayersByName("Gebiet")
+            gebiet = QgsProject.instance().mapLayersByName(self.tr("Gebiet"))
             p = QgsProject.instance()
             if gebiet:
                 p.removeMapLayer(gebiet[0].id())
@@ -278,13 +285,12 @@ class Flutwelle:
 
         # Create the dialog with elements (after translation) and keep reference
         # Only create GUI ONCE in callback, so that it will only load when the plugin is started
+        self.dlg = FlutwellenDialog()
         s = QgsSettings()
         project_path = QgsProject.instance().homePath()
         start_dir = project_path if project_path else os.path.expanduser("~")
         self.fp = s.value(self.FILEPATH, start_dir)
-
-        self.dlg = FlutwellenDialog()
-
+        self.fileChanged(self.fp)
         self.dlg.lx.setRange(
             4, int(self.dlg.spinBoxMaxFlusslaenge.value()*100))
         self.dlg.lx.valueChanged.connect(self.lxChange)
@@ -308,7 +314,7 @@ class Flutwelle:
         self.dlg.pushButton_2.setEnabled(False)
 
         self.dlg.tabWidget.setCurrentIndex(0)
-        relief = QgsProject.instance().mapLayersByName("Relief")
+        relief = QgsProject.instance().mapLayersByName(self.tr("Relief"))
         if not relief:
             urlWithParams = (
                 'url=https://wms.geo.admin.ch/&SmoothPixmapTransform=1'
@@ -318,9 +324,9 @@ class Flutwelle:
                 '&styles&tilePixelRatio=0'
                 '&url=https://wms.geo.admin.ch/'
             )
-            rlayer = QgsRasterLayer(urlWithParams, 'Relief', 'wms')
+            rlayer = QgsRasterLayer(urlWithParams, self.tr('Relief'), 'wms')
             QgsProject.instance().addMapLayer(rlayer)
-        landeskarte = QgsProject.instance().mapLayersByName("Landeskarte")
+        landeskarte = QgsProject.instance().mapLayersByName(self.tr("Landeskarte"))
         if not landeskarte:
             urlWithParams = (
                 'url=https://wms.geo.admin.ch/&SmoothPixmapTransform=1'
@@ -330,7 +336,8 @@ class Flutwelle:
                 '&styles&tilePixelRatio=0'
                 '&url=https://wms.geo.admin.ch/'
             )
-            rlayer = QgsRasterLayer(urlWithParams, 'Landeskarte', 'wms')
+            rlayer = QgsRasterLayer(
+                urlWithParams, self.tr('Landeskarte'), 'wms')
             QgsProject.instance().addMapLayer(rlayer)
         self.dlg.mQgsFileWidget.setFilePath(self.fp)
         self.dlg.mQgsFileWidget.fileChanged.connect(self.fileChanged)

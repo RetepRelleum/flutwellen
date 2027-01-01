@@ -46,9 +46,9 @@ import math as math
 
 class CreateFluss(QgsTask):
     def __init__(self, p1: QgsPoint, p2: QgsPoint, raster: Raster, dlg: FlutwellenDialog):
-        description = 'Flutwellenberechnung'
+        description = self.tr('Flutwellenberechnung')
         super().__init__(description, QgsTask.Flag.CanCancel)
-        self.flussdata = ImportJson("/home/retep")
+        self.flussdata = ImportJson(dlg.mQgsFileWidget.filePath())
         self.exception = None
         self.p1 = p1
         self.p2 = p2
@@ -108,7 +108,7 @@ class CreateFluss(QgsTask):
                 break
             if self.isCanceled():
                 break
-        damm.insertData(seeFlaeche, "See", 0, 0, seeV,
+        damm.insertData(seeFlaeche, self.tr("See"), 0, 0, seeV,
                         0, pl.distance(minPoint), 0, 0)
         return
 
@@ -269,7 +269,7 @@ class CreateFluss(QgsTask):
                         self.addfluss = False
                         break
                     ls.addVertex(p)
-                
+
                 dalt = dneu
             while self.addfluss:
                 geom = self.flussdata.next(
@@ -350,8 +350,8 @@ class CreateFluss(QgsTask):
         damm = DammL(self.proName)
         polygonA = QgsPolygon(lsa)
         polygonB = QgsPolygon(lsb)
-        damm.insertData(polygonA, "Damm", 0, polygonB.area(
+        damm.insertData(polygonA, self.tr("Damm"), 0, polygonB.area(
         ), 0, breite, 0, lsc.startPoint().distance(lsc.endPoint()), zStart - minPoint.z())
-        damm.insertData(polygonB, 'Profil Damm', 0, polygonB.area(
+        damm.insertData(polygonB, self.tr('Profil Damm'), 0, polygonB.area(
         ), 0, breite, 0, lsc.startPoint().distance(lsc.endPoint()), zStart - minPoint.z())
         return minPoint, dirP, zStart, lsa.startPoint(), lsa.endPoint()

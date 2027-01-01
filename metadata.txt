@@ -11,8 +11,57 @@ description=https://github.com/RetepRelleum/flutwelle
 version=0.13
 author=Retep Relleum
 email=retep.relleum@bluewin.ch
+about=Simplified procedure ("CTGREF") for calculating a flood wave with primarily one-dimensional propagation (according to SFOE / BFE guidelines, publication no. 7496 of June 26, 2014).
 
-about=Simplified procedure for calculating a flood wave with primarily one-dimensional propagation. This program is used to estimate the flood wave. The user is responsible for verifying the results. The user is responsible for any consequences. In addition to activating the plug-in, the GeoTIF files of the region to be examined must be downloaded to a directory. The files can be found at swissALTI3D or swissSURFACE3D, but it is preferable to store them in separate folders.
+    This program serves as a tool to estimate a flood wave in the event of a dam breach. The user is responsible for verifying the results and is responsible for any consequences.
+
+    Data Preparation & Setup:
+    In addition to activating the plug-in, a new folder is created to download the required data:
+    - Elevation data (swisstopo): GeoTIFF files from swissALTI3D (or swissSURFACE3D), preferably stored in separate subfolders.
+    - River network (FOEN / BAFU): Dataset "Flussordnungszahl nach Strahler" (ch.bafu.flussordnungszahlen-strahler).
+
+    Furthermore, the following two swisstopo WMS layers are loaded (via https://wms.geo.admin.ch/, CRS: EPSG:2056):
+    - National Map (grey): ch.swisstopo.pixelkarte-grau
+    - swissALTI3D Hillshade (Reliefschattierung): ch.swisstopo.swissalti3d-reliefschattierung
+
+about[de]=Vereinfachtes Verfahren («CTGREF») zur Berechnung einer Flutwelle mit primär eindimensionaler Ausbreitung (gemäss Anleitung BFE, Publikation Nr. 7496 vom 26.06.2014).
+
+    Dieses Programm dient als Hilfsmittel zur Abschätzung einer Flutwelle im Falle eines Stauanlagenbruchs. Die Benutzerin oder der Benutzer ist für die Überprüfung der Ergebnisse verantwortlich und trägt die Verantwortung für allfällige Konsequenzen.
+
+    Datenvorbereitung & Setup:
+    Zusätzlich zur Aktivierung des Plug-ins wird ein neuer Ordner angelegt, in den die benötigten Daten heruntergeladen werden:
+    - Höhendaten (swisstopo): GeoTIFF-Dateien von swissALTI3D (oder swissSURFACE3D), vorzugsweise in separaten Unterordnern abgelegt.
+    - Gewässernetz (BAFU): Datensatz «Flussordnungszahl nach Strahler» (ch.bafu.flussordnungszahlen-strahler).
+
+    Im Weiteren werden die folgenden zwei WMS-Layer von swisstopo eingebunden (über https://wms.geo.admin.ch/, CRS: EPSG:2056):
+    - Landeskarte (grau): ch.swisstopo.pixelkarte-grau
+    - swissALTI3D Reliefschattierung: ch.swisstopo.swissalti3d-reliefschattierung
+
+about[fr]=Procédure simplifiée (« CTGREF ») pour le calcul d'une onde de submersion à propagation principalement unidimensionnelle (selon les directives de l'OFEN, publication n° 7496 du 26.06.2014).
+
+    Ce programme sert d'outil pour estimer une onde de submersion en cas de rupture d'un ouvrage d'accumulation. L'utilisatrice ou l'utilisateur est responsable de la vérification des résultats et assume toute responsabilité quant aux éventuelles conséquences.
+
+    Préparation des données et configuration :
+    Outre l'activation du plug-in, un nouveau dossier est créé afin d'y télécharger les données requises :
+    - Données altimétriques (swisstopo) : fichiers GeoTIFF de swissALTI3D (ou swissSURFACE3D), de préférence enregistrés dans des sous-dossiers séparés.
+    - Réseau hydrographique (OFEV) : jeu de données « Numéro d'ordre des cours d'eau selon Strahler » (ch.bafu.flussordnungszahlen-strahler).
+
+    Par ailleurs, les deux couches WMS suivantes de swisstopo sont intégrées (via https://wms.geo.admin.ch/, SCR : EPSG:2056) :
+    - Carte nationale (grise) : ch.swisstopo.pixelkarte-grau
+    - Ombrage du relief swissALTI3D : ch.swisstopo.swissalti3d-reliefschattierung
+
+about[it]=Procedura semplificata («CTGREF») per il calcolo di un'onda di piena a propagazione prevalentemente unidimensionale (secondo le direttive dell'UFE, pubblicazione n. 7496 del 26.06.2014).
+
+    Questo programma funge da strumento ausiliario per la stima di un'onda di piena in caso di rottura di un impianto di accumulazione. L'utente è responsabile della verifica dei risultati e si assume ogni responsabilità per eventuali conseguenze.
+
+    Preparazione dei dati e configurazione:
+    Oltre all'attivazione del plug-in, viene creata una nuova cartella in cui scaricare i dati necessari:
+    - Dati altimetrici (swisstopo): file GeoTIFF di swissALTI3D (o swissSURFACE3D), preferibilmente salvati in sottocartelle separate.
+    - Rete idrografica (UFAM): set di dati «Numero d'ordine dei corsi d'acqua secondo Strahler» (ch.bafu.flussordnungszahlen-strahler).
+
+    Inoltre, vengono integrati i seguenti due layer WMS di swisstopo (tramite https://wms.geo.admin.ch/, SR: EPSG:2056):
+    - Carta nazionale (grigia): ch.swisstopo.pixelkarte-grau
+    - Ombreggiatura del rilievo swissALTI3D: ch.swisstopo.swissalti3d-reliefschattierung
 
 tracker=https://github.com/RetepRelleum/flutwellen
 repository=https://github.com/RetepRelleum/flutwellen
@@ -26,7 +75,12 @@ hasProcessingProvider=no
 # changelog=
 
 # Tags are comma separated with spaces allowed
-tags=python
+tags=flood, flood wave, dam breach, hydrology, hydraulics, CTGREF, swisstopo, swissALTI3D, swissSURFACE3D, BAFU, FOEN, BFE, SFOE, Switzerland, 1D propagation, elevation, DEM, DTM, river network, Strahler
+
+tags[de]=Flutwelle, Hochwasser, Stauanlagenbruch, Hydrologie, Hydraulik, CTGREF, swisstopo, swissALTI3D, swissSURFACE3D, BAFU, BFE, Schweiz, Gewässernetz, Höhenmodell, DGM, Strahler
+tags[fr]=onde de submersion, crue, rupture de barrage, hydrologie, hydraulique, CTGREF, swisstopo, swissALTI3D, swissSURFACE3D, OFEV, OFEN, Suisse, réseau hydrographique, MNT, Strahler
+tags[it]=onda di piena, alluvione, rottura diga, idrologia, idraulica, CTGREF, swisstopo, swissALTI3D, swissSURFACE3D, UFAM, UFE, Svizzera, rete idrografica, DEM, Strahler
+
 
 homepage=https://github.com/RetepRelleum/flutwellen
 category=Plugins
